@@ -1,0 +1,72 @@
+# Changelog
+
+Releases are listed newest first. Downloads are on the [releases page](https://github.com/Si-GCG/Unofficial-Grant-Aerona3-Home-Assistant-Integration/releases).
+
+Versions 1.1.5 to 1.4.0b1 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
+
+## 1.4.0
+
+### Upgrading from 1.1.7
+Take a Home Assistant backup first, then restart Home Assistant after updating.
+
+- **Setpoint sensors are gone.** Writable settings no longer have a duplicate read-only `sensor.*` entity. Point dashboards and automations at the matching `number.*` entity ([how](Docs/troubleshooting_guide.md#dashboard-card-shows-entity-not-available-after-updating)).
+- **Error code sensors are now text.** The Current and Previous Error Code sensors show the code, such as `LC`, or `No error`, not a number.
+- **Alarm Status may turn on.** It was wrong before; it now reflects an active error on the heat pump.
+- You keep your other entities. Untick hardware you do not have under **Configure** to remove its entities.
+
+### Added
+- Hardware toggles, so only entities for your equipment are created and polled
+- Download diagnostics, with your IP address and serial path redacted
+- Readable error codes with descriptions ([list](Docs/error_codes.md))
+- Integration logo and icon (Home Assistant 2026.3 or later)
+- **Experimental, off by default:** a flow temperature offset per zone, and an optional Zone 1 room temperature trim
+- **Experimental, off by default:** a preview of a flow temperature controller. It writes nothing to the heat pump
+
+### Changed
+- Registers are read in blocks: a full poll is a handful of requests instead of more than 100
+- All enabled coils are polled, so switches show their live state
+- Entities go unavailable when the heat pump does not answer
+- Faster setup and quieter logs
+- Installation instructions cover the Home Assistant Marketplace (2026.11 or later) and HACS (earlier)
+- The automation blueprints moved to `Examples/blueprints/`
+
+### Fixed
+- Serial (USB) polling and writes no longer collide on the port
+- Negative setpoints can be written, and values are rounded rather than truncated
+- Saving the options could leave every entity unavailable until a reload
+
+### Thanks
+- MikeyP, for testing the USB serial version of the integration
+
+## Pre-releases leading to 1.4.0
+
+| Version | Change |
+|---|---|
+| 1.4.0b1 | Flow temperature controller preview |
+| 1.3.0 | Experimental flow offset and room trim; options-save fix |
+| 1.2.8 | Removed unused modules; blueprints moved to `Examples/` |
+| 1.2.7 | Logo and icon |
+| 1.2.6 | Faster setup, quieter logs |
+| 1.2.5 | Decoded error codes; Alarm Status fix |
+| 1.2.4 | Download diagnostics |
+| 1.2.3 | Block reads, live coil switches, dead-connection detection |
+| 1.2.2 | Negative values can be written |
+| 1.2.1 | Serial bus contention fix |
+| 1.2.0 | Optional hardware toggles; duplicate setpoint sensors removed |
+| 1.1.6 | pymodbus fixes for USB serial |
+| 1.1.5 | First configurable hardware selection |
+
+## 1.1.7
+- Fixed a crash on USB serial setups (`invalid configuration_url`)
+
+## 1.1.4
+- Breaking change: removed the climate platform and its entities
+- Simplified configuration
+
+## 1.1.2
+- Home Assistant 2025.9.0b5 compatibility
+- Entity naming improvements, options flow and error handling
+- Weather compensation and energy monitoring sensors
+
+## 1.0.0
+- Initial release

@@ -6,7 +6,7 @@ This guide will walk you through installing the Grant Aerona3 Heat Pump integrat
 
 Before installing, ensure you have:
 
-- **Home Assistant** 2023.1 or newer
+- **Home Assistant** 2025.9.0 or newer
 - **Grant Aerona3 Heat Pump** 
 - **MODBUS to Ethernet/USB Adapter** 
 - **Modbus TCP enabled** on your heat pump (usually enabled by default)
@@ -48,11 +48,20 @@ You'll need a way to connect Home Assistant to your Grant Aerona3's Modbus inter
 HACS is built into Home Assistant as the **Marketplace** from 2026.11, so there is nothing extra to install.
 
 1. Open **Settings → Marketplace**
-2. Add this repository as a custom repository (**Add from link**): `https://github.com/Si-GCG/Unofficial-Grant-Aerona3-Home-Assistant-Integration`
-3. Find **Grant Aerona3 Heat Pump** and install it
-4. **Restart Home Assistant**
+2. Select **Add from link** and enter `https://github.com/Si-GCG/Unofficial-Grant-Aerona3-Home-Assistant-Integration`. The Marketplace asks you to connect a GitHub account for this
+3. Open **Grant Aerona3 Heat Pump Integration** and select **Install**
+4. **Restart Home Assistant** if asked
 
 If you are upgrading from HACS, your custom repositories carry over to the Marketplace.
+
+#### Updating
+Updates appear under **Settings → Updates**. Restart Home Assistant after updating. The Marketplace checks custom repositories every 48 hours, so a new release may not show straight away.
+
+#### Trying a beta version
+Take a Home Assistant backup first: to go back, restore the backup rather than installing an older version.
+
+- **One version:** open the integration in **Settings → Marketplace**, select ⋮ → **Install another version**, and choose it. Restart Home Assistant.
+- **All future betas:** under **Settings → Devices & services → Marketplace**, open this repository's device, enable the **Pre-release** entity (disabled by default) and turn it on.
 
 ### Earlier versions: HACS
 #### Step 1: Install HACS
@@ -68,20 +77,21 @@ If you haven't already, install [HACS (Home Assistant Community Store)](https://
    - **Category**: `Integration`
 6. Click **Add**
 
-### Recommended additional components
-```
-lovelace-card-mod
-apexcharts-card.js?v=2.1.2
-mushroom.js
-card-mod.js
-energy-flow-card-plus.js
-button-card.js
-
-```
 #### Step 3: Install Integration
 1. Search for "Grant Aerona3" in HACS
 2. Click **Download**
 3. **Restart Home Assistant**
+
+### Recommended additional components
+Optional, for dashboards. Install them from **Settings → Marketplace** (or HACS on earlier versions).
+```
+lovelace-card-mod
+apexcharts-card
+mushroom
+card-mod
+energy-flow-card-plus
+button-card
+```
 
 ## Method 2: Manual Installation
 
@@ -95,21 +105,7 @@ button-card.js
    /config/custom_components/grant_aerona3/
    ```
 
-2. Your directory structure should look like:
-   ```
-   /config/
-   ├── custom_components/
-   │   └── grant_aerona3/
-   │       ├── __init__.py
-   │       ├── config_flow.py
-   │       ├── coordinator.py
-   │       ├── sensor.py
-   │       ├── binary_sensor.py
-   │       ├── switch.py
-   │       ├── number.py
-   │       ├── const.py
-   │       └── manifest.json
-   ```
+2. Copy the whole folder, including its `translations` and `brand` subfolders.
 
 ### Step 3: Restart Home Assistant
 Restart Home Assistant to load the integration.
@@ -158,6 +154,10 @@ Enter your heat pump's network details:
 - **Slave ID**: The Modbus device ID - Grant Aerona3 typically uses ID 1
 - **Scan Interval**: How frequently to read data from the heat pump (30 seconds is recommended)
 
+For a USB-RS485 adapter, choose the **serial** connection type and enter the device path (for example `/dev/ttyUSB0`); the defaults match the unit (19200, 8, none, 2).
+
+The next screen asks which hardware you have. Tick only what is fitted.
+
 ### Step 4: Test Connection
 
 1. Click **Submit**
@@ -168,7 +168,7 @@ Enter your heat pump's network details:
 ## Post-Installation Setup
 
 ### Step 1: Verify Entities
-After successful installation, you should see 150+ new entities:
+After successful installation, you should see entities for the hardware you ticked (150+ with everything ticked):
 
 1. Go to **Settings** → **Devices & Services**
 2. Find "Grant Aerona3 Heat Pump" 
@@ -177,7 +177,7 @@ After successful installation, you should see 150+ new entities:
 ### Step 2: Configure Flow Rate (Important!)
 For accurate COP (Coefficient of Performance) calculations:
 
-1. Find the **"Grant Aerona3 Flow Rate"** number entity
+1. Find the **ASHP Flow Rate** number entity
 2. Set it to your measured flow rate (see [Flow Rate Measurement Guide](flow_rate_guide.md))
 3. Typical values:
    - **6kW model**: 15-18 L/min

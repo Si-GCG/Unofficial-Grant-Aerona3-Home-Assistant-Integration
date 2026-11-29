@@ -12,3 +12,7 @@ The `blueprints/` folder has Home Assistant automation blueprints for adjusting 
 - `adaptive_weather_compensation_zone1.yaml` and `adaptive_weather_compensation_zone2.yaml`: adjust the flow temperature for Zone 1 or Zone 2 every 15 minutes from the forecast, wind chill, actual outdoor conditions and the average indoor temperature. If the matching Heating Weather Compensation switch is on, they adjust Max Flow (Tm1); otherwise they drive the Fixed Flow set point.
 
 To use one, copy the file into `config/blueprints/automation/grant_aerona3/` on your Home Assistant instance, then go to Settings → Automations & Scenes → Blueprints and create an automation from it. You choose your own weather, temperature and Grant Aerona3 entities when you create the automation.
+
+## Example YAML files
+
+`examples_automation.yaml` and `examples_lovelace.yaml` are starting points, not copy-and-paste files. Check every entity ID against your own system before using them. Some IDs they use are not provided by the integration (energy totals, Zone 2 and other settings under older names, occupancy and solar sensors): replace them with your own or remove those lines.
