@@ -4,14 +4,20 @@ This guide covers all configuration options and entity management for the Grant 
 
 ## Initial Configuration
 
-The integration uses a simple configuration flow with just the essentials:
+Setup asks for the connection, then which hardware you have. For a TCP connection:
 
 | Setting | Default | Description | Notes |
 |---------|---------|-------------|--------|
 | **Host** | *required* | IP address of heat pump | e.g., `192.168.1.100` |
 | **Port** | `502` | Modbus TCP port | Usually 502 for Grant Aerona3 |
 | **Slave ID** | `1` | Modbus device identifier | Usually 1, try 2 or 3 if needed |
-| **Scan Interval** | `30` | Polling frequency (seconds) | 30s recommended, 10-300s range |
+| **Scan Interval** | `30` | Polling frequency (seconds) | 30s recommended, 5-3600s range |
+
+For a USB-RS485 adapter, choose **serial** and enter the device path; the defaults are 19200 baud, 8 data bits, no parity, 2 stop bits.
+
+### Hardware toggles
+
+Tick only what is fitted; unticked hardware gets no entities and is not polled. You can change this later under **Configure**. The list is in the [README](../README.md#hardware-feature-toggles).
 
 ### Scan Interval Guidelines
 
@@ -24,111 +30,67 @@ The integration uses a simple configuration flow with just the essentials:
 
 ## Entity Overview
 
-The integration automatically creates **150+ entities** across multiple platforms:
-
-### Platform Summary
-- **🌡️ Sensors**: 50+ temperature, power, status sensors
-- **🔘 Binary Sensors**: 30+ on/off status indicators  
-- **🔄 Switches**: 20+ configuration toggles
-- **🔢 Numbers**: 95+ setpoint controls
-- **🔧 Control Entities**: Switches and numbers for setpoints and DHW control
+Which entities exist depends on the hardware you ticked; with everything ticked there are 150+. The IDs below are the usual ones. Home Assistant may add a suffix or an area name, so copy IDs from **Settings → Devices & Services → Grant Aerona3 → Entities**.
 
 ## Sensor Entities
 
-### Temperature Sensors
-| Entity | Description | Typical Range | Units |
-|--------|-------------|---------------|-------|
-| `sensor.return_water_temperature` | Water returning to heat pump | 25-45°C | °C |
-| `sensor.outgoing_water_temperature` | Water leaving heat pump | 30-55°C | °C |
-| `sensor.outdoor_air_temperature` | Outside air temperature | -20 to 35°C | °C |
-| `sensor.dhw_tank_temperature` | Hot water cylinder temp | 40-70°C | °C |
-| `sensor.discharge_temperature` | Compressor discharge | 40-80°C | °C |
-| `sensor.suction_temperature` | Compressor suction | -10 to 20°C | °C |
-| `sensor.defrost_temperature` | Defrost sensor | -20 to 20°C | °C |
-
-### Performance Sensors
-| Entity | Description | Typical Range | Units |
-|--------|-------------|---------------|-------|
-| `sensor.power_consumption` | Electrical power input | 1-8 kW | W |
-| `sensor.cop` | Coefficient of Performance | 2.0-6.0 | - |
-| `sensor.system_efficiency` | Overall efficiency | 50-85% | % |
-| `sensor.energy_consumption` | Cumulative energy | Increasing | kWh |
-
-### System Status Sensors
-| Entity | Description | Values |
-|--------|-------------|--------|
-| `sensor.selected_operating_mode` | Current operation mode | Off, Heating, Cooling |
-| `sensor.compressor_operating_frequency` | Compressor speed | 0-120 Hz |
-| `sensor.fan_control_number_of_rotation` | Fan speed | 0-1500 RPM |
-| `sensor.water_pump_control_number_of_rotation` | Pump speed | 0-2500 RPM |
+| Entity | Description |
+|--------|-------------|
+| `sensor.ashp_outgoing_water_temperature` | Water leaving the heat pump (flow) |
+| `sensor.ashp_return_water_temperature` | Water returning |
+| `sensor.ashp_outdoor_air_temperature` | Outdoor air |
+| `sensor.ashp_dhw_tank_temperature` | Hot water cylinder |
+| `sensor.ashp_discharge_temperature` | Compressor discharge |
+| `sensor.ashp_suction_temperature` | Compressor suction |
+| `sensor.ashp_defrost_temperature` | Defrost sensor |
+| `sensor.ashp_current_power` | Electrical power (W, in 100 W steps) |
+| `sensor.ashp_coefficient_of_performance` | COP, calculated from your flow rate |
+| `sensor.ashp_delta_t` | Flow minus return |
+| `sensor.ashp_compressor_operating_frequency` | Compressor speed |
+| `sensor.ashp_selected_operating_mode` | Operating mode |
+| `sensor.ashp_current_error_code` | Active error code, or `No error` ([codes](error_codes.md)) |
 
 ## Binary Sensor Entities
 
-### System Status
 | Entity | Description |
 |--------|-------------|
-| `binary_sensor.system_status` | Overall system running state |
-| `binary_sensor.defrost_mode` | Defrost cycle active |
-| `binary_sensor.error_status` | Any errors present |
-
-### Configuration Status
-| Entity | Description |
-|--------|-------------|
-| `binary_sensor.heating_weather_compensation_zone_1` | Zone 1 weather compensation |
-| `binary_sensor.anti_legionella_function` | Anti-legionella cycle |
-| `binary_sensor.frost_protection_based_on_outdoor_temperature` | Frost protection active |
+| `binary_sensor.ashp_compressor_running` | Compressor running |
+| `binary_sensor.ashp_heating_active` | Heating |
+| `binary_sensor.ashp_dhw_active` | Hot water |
+| `binary_sensor.ashp_defrost_active` | Defrosting |
+| `binary_sensor.ashp_alarm_status` | An error is active |
+| `binary_sensor.ashp_communication_status` | The last poll succeeded |
+| `binary_sensor.ashp_frost_protection_active` | Frost protection |
+| `binary_sensor.ashp_weather_compensation_active` | Zone 1 weather compensation |
 
 ## Switch Entities
 
-### Weather Compensation Controls
-| Entity | Description | Impact |
-|--------|-------------|--------|
-| `switch.heating_weather_compensation_zone_1` | Zone 1 weather compensation | 10-15% energy savings |
-| `switch.heating_weather_compensation_zone_2` | Zone 2 weather compensation | Zone-specific savings |
-| `switch.cooling_weather_compensation_zone_1` | Zone 1 cooling compensation | Summer efficiency |
-
-### Safety & Protection
-| Entity | Description | Recommendation |
-|--------|-------------|----------------|
-| `switch.frost_protection_based_on_outdoor_temperature` | Outdoor frost protection | ✅ Keep enabled |
-| `switch.frost_protection_based_on_room_temperature` | Indoor frost protection | ✅ Keep enabled |
-| `switch.anti_legionella_function` | DHW legionella protection | ✅ Keep enabled (if DHW) |
-
-### Terminal Configuration
-| Entity | Description | When to Enable |
-|--------|-------------|----------------|
-| `switch.terminal_7_8_dhw_tank_temperature_probe` | DHW temperature sensor | If you have thermistor on your hot water cylinder |
-| `switch.terminal_11_12_buffer_tank_temperature_probe` | Buffer tank sensor | If you have buffer tank and have a Thermistor on the buffer tank |
-| `switch.terminal_26_27_flow_switch` | Flow switch monitoring | ✅ Usually enabled |
+| Entity | Description |
+|--------|-------------|
+| `switch.ashp_climate_compensation_zone1` | Zone 1 weather compensation |
+| `switch.ashp_anti_legionella` | Anti-legionella cycle |
+| `switch.ashp_frost_protection_outdoor` | Frost protection from outdoor temperature |
+| `switch.ashp_frost_protection_water` | Frost protection from water temperature |
+| `switch.ashp_night_mode_enable` | Night (quiet) mode |
+| `switch.ashp_dhw_tank_probe_enable` | Terminals 7-8 cylinder probe |
+| `switch.ashp_buffer_tank_probe_enable` | Terminals 11-12 buffer probe |
+| `switch.ashp_flow_switch_enable` | Flow switch |
 
 ![PCB Diagram](https://github.com/Si-GCG/Unofficial-Grant-Aerona3-Home-Assistant-Integration/blob/main/Docs/images/PCB_Diag.jpeg)
 
 ## Number Entities
 
-### Zone 1 Temperature Controls
-| Entity | Description | Typical Range | Units |
-|--------|-------------|---------------|-------|
-| `number.fixed_flow_temp_zone_1` | Fixed flow temperature | 25-45°C | °C |
-| `number.max_flow_temp_zone1` | Maximum flow temp | 35-60°C | °C |
-| `number.min_flow_temp_zone1` | Minimum flow temp | 20-35°C | °C |
-
-### DHW (Hot Water) Controls
-| Entity | Description | Typical Range | Notes |
-|--------|-------------|---------------|-------|
-| `number.dhw_comfort_set_temperature` | Comfort mode temperature | 45-65°C | Daily use |
-| `number.dhw_economy_set_temperature` | Economy mode temperature | 40-55°C | Energy saving |
-| `number.anti_legionella_set_point` | Legionella protection temp | 60-70°C | Weekly cycle |
-
-### Weather Compensation Settings
-| Entity | Description | Typical Range | Purpose |
-|--------|-------------|---------------|---------|
-| `number.min_outdoor_air_temperature_zone1` | Design outdoor temp (cold) | -5 to 5°C | Curve bottom |
-| `number.max_outdoor_air_temperature_zone1` | Design outdoor temp (mild) | 15-20°C | Curve top |
-
-### Flow Rate Configuration
-| Entity | Description | Range | Notes |
-|--------|-------------|-------|-------|
-| `number.flow_rate` | System flow rate | 10-50 L/min | **Important for accurate COP** |
+| Entity | Description |
+|--------|-------------|
+| `number.ashp_fixed_flow_temp_zone_1` | Fixed flow temperature |
+| `number.ashp_max_flow_temp_zone1` | Curve flow temperature in cold weather (Tm1) |
+| `number.ashp_min_flow_temp_zone1` | Curve flow temperature in mild weather (Tm2) |
+| `number.ashp_min_outdoor_air_temperature_zone1` | Curve cold outdoor point (Te1) |
+| `number.ashp_max_outdoor_air_temperature_zone1` | Curve mild outdoor point (Te2) |
+| `number.ashp_dhw_comfort_set_temperature` | Hot water comfort temperature |
+| `number.ashp_dhw_economy_set_temperature` | Hot water economy temperature |
+| `number.ashp_anti_legionella_set_point` | Anti-legionella temperature |
+| `number.ashp_flow_rate` | System flow rate (10-50 L/min), used for COP |
 
 ## Climate Entities
 
@@ -136,7 +98,24 @@ There is no general-purpose thermostat entity: the heat pump's operating mode an
 
 The one exception is the experimental **Zone 1 room trim** climate entity, which exists only when you enable *Experimental: flow temperature offset* and *Experimental: room temperature trim* under Configure. It holds a room target in Home Assistant and nudges the Zone 1 flow offset towards it. See *Experimental: flow offset and room trim* in the README for how it behaves and its limits.
 
-The experimental **flow temperature controller (preview)** adds one sensor, *Zone 1 suggested flow temperature*, and writes nothing. See the README for how it chooses the value.
+## Experimental options
+
+Under **Configure**. All are off by default. Behaviour is described in the README.
+
+| Option | Default | Range |
+|---|---|---|
+| Flow temperature offset | off | |
+| Maximum flow temperature | 55 °C | 30-60 |
+| Room temperature trim | off | needs the offset |
+| Trim check interval | 30 min | 10-240 |
+| Trim dead band | 0.3 °C | 0.1-1.0 |
+| Trim maximum offset | 3 °C | 0.5-5.0 |
+| Flow temperature controller (preview) | off | writes nothing |
+| Preview cold point | -3 °C outside, 40 °C flow | outdoor -20 to 25, flow 23-60 |
+| Preview mild point | 15 °C outside, 28 °C flow | outdoor -20 to 25, flow 23-60 |
+| Preview minimum flow | 25 °C | 23-60 |
+
+To make the preview comparable with your current weather compensation, set its points to your Te1/Tm1 and Te2/Tm2 values (outdoor points are limited to -20 to 25 °C).
 
 ## Entity Configuration
 
@@ -161,21 +140,7 @@ Entities are automatically created based on available data. To manage them:
 
 ### Recommended Entity Customizations
 
-#### High Priority (Dashboard)
-- `sensor.cop` - Main efficiency metric
-- `sensor.power_consumption` - Current power usage
-- `sensor.outdoor_air_temperature` - Weather reference
-- `sensor.outgoing_water_temperature` - Flow temperature
-
-#### Medium Priority (Monitoring)
-- `binary_sensor.system_status` - Running state
-- `binary_sensor.defrost_mode` - Defrost indicator
-- `sensor.compressor_operating_frequency` - System load
-- `sensor.dhw_tank_temperature` - Hot water status
-
-#### Low Priority (Diagnostic)
-- Terminal configuration binary sensors
-- Advanced timing and control numbers
+Useful on a dashboard: `sensor.ashp_coefficient_of_performance`, `sensor.ashp_current_power`, `sensor.ashp_outdoor_air_temperature`, `sensor.ashp_outgoing_water_temperature`, `binary_sensor.ashp_compressor_running`.
 
 > **Note:** As of v1.2.0, setpoint-style holding registers no longer have a
 > separate read-only sensor — only the `number.*` entity exists, since it
@@ -189,161 +154,37 @@ Entities are automatically created based on available data. To manage them:
 
 ### Weather Compensation Setup
 
-Weather compensation automatically adjusts flow temperature based on outdoor conditions for optimal efficiency.
+1. Turn on `switch.ashp_climate_compensation_zone1`.
+2. Set the curve. For example:
+   - `number.ashp_min_outdoor_air_temperature_zone1`: -3 °C
+   - `number.ashp_max_flow_temp_zone1`: 40 °C
+   - `number.ashp_max_outdoor_air_temperature_zone1`: 17 °C
+   - `number.ashp_min_flow_temp_zone1`: 28 °C
 
-#### Zone 1 Configuration
-1. **Enable weather compensation**:
-   ```
-   switch.heating_weather_compensation_zone_1: ON
-   ```
+Use the values for your own house and emitters.
 
-2. **Set curve parameters**:
-   - `number.min_outdoor_air_temperature_zone1`: `-5°C` (coldest design day)
-   - `number.max_outdoor_air_temperature_zone1`: `18°C` (mild weather cutoff)
-   - `number.max_flow_temp_zone1`: `45°C` (coldest day flow temp)
-   - `number.min_flow_temp_zone1`: `25°C` (mild day flow temp)
+### Hot Water Configuration
 
-#### Example Weather Compensation Curve
-```
-Outdoor Temp → Flow Temp
--5°C       → 45°C  (Maximum heating)
- 0°C       → 40°C
- 5°C       → 35°C
-10°C       → 30°C
-15°C       → 27°C
-18°C       → 25°C  (Minimum heating)
-```
-
-### DHW (Hot Water) Configuration
-
-If you have a hot water cylinder:
-
-#### Enable DHW Components
-1. **Enable DHW temperature probe**:
-   ```
-   switch.terminal_7_8_dhw_tank_temperature_probe: ON
-   ```
-
-2. **Configure temperatures**:
-   - `number.dhw_comfort_set_temperature`: `50°C`
-   - `number.dhw_economy_set_temperature`: `45°C`
-   - `number.anti_legionella_set_point`: `65°C`
-
-3. **Set DHW priority**:
-   - `number.dhw_production_priority_setting`: 
-     - `1` = DHW priority over heating
-     - `2` = Heating priority over DHW
-
-#### DHW Scheduling Example
-```yaml
-# Morning boost
-automation:
-  - alias: "DHW Morning Boost"
-    trigger:
-      - platform: time
-        at: "06:00:00"
-    action:
-      - service: number.set_value
-        target:
-          entity_id: number.dhw_comfort_set_temperature
-        data:
-          value: 55
-```
+Set `number.ashp_dhw_comfort_set_temperature`, `number.ashp_dhw_economy_set_temperature` and `number.ashp_anti_legionella_set_point`.
 
 ### Dual Zone Configuration
 
-For systems with two heating zones or those wishing to set a dual set point:
+Choose **dual** heating zones under **Configure**, then set the Zone 2 curve numbers.
 
-#### Enable Zone 2
-1. **Enable weather compensation**:
-   ```
-   switch.heating_weather_compensation_zone_2: ON
-   ```
+## Monitoring
 
-2. **Configure Zone 2 curve** (typically 5°C lower than Zone 1):
-   - `number.max_flow_temp_zone2`: `40°C`
-   - `number.min_flow_temp_zone2`: `20°C`
-
-3. **Enable Zone 2 pump**:
-   ```
-   switch.terminal_49_pump2: ON
-   ```
-
-### Frost Protection Configuration
-
-Essential for system protection:
-
-#### Outdoor Frost Protection
-```
-switch.frost_protection_based_on_outdoor_temperature: ON
-number.start_temperature_of_frost_protection_on_outdoor_air_temp: 2°C
-number.hysteresis_of_outdoor_air_temperature: 2°C
-```
-
-#### Water System Frost Protection
-```
-switch.frost_protection_based_on_flow_temp: ON
-number.water_temperature_of_frost_protection: 35°C
-```
-
-## Performance Optimization
-
-### Efficiency Settings
-
-#### Optimal Weather Compensation
-- **Enable** for both heating and cooling
-- **Set appropriate curves** for your heat emitters:
-  - **Radiators**: Higher temperatures (35-45°C max)
-  - **Underfloor heating**: Lower temperatures (25-35°C max)
-
-#### Night Mode Setup
-```
-switch.terminal_28_29_night_mode: ON
-number.max_frequency_of_night_mode: 60  # Hz (reduced for quiet operation)
-```
-
-#### Pump Optimization
-```
-number.type_of_configuration_of_main_water_pump: 1  # Temperature based
-```
-
-### Monitoring Setup
-
-#### Essential Automations
-1. **High power alert**:
 ```yaml
 automation:
-  - alias: "Heat pump high power consumption"
-    trigger:
-      - platform: numeric_state
-        entity_id: sensor.power_consumption
-        above: 6000  # Watts
-        for: "00:10:00"
-    action:
-      - service: notify.mobile_app
+  - alias: "Heat pump alarm"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.ashp_alarm_status
+        to: "on"
+    actions:
+      - action: notify.mobile_app_your_phone
         data:
-          message: "Heat pump power consumption high: {{ states('sensor.power_consumption') }}W"
+          message: "Heat pump error: {{ states('sensor.ashp_current_error_code') }}"
 ```
-
-2. **Low COP warning**:
-```yaml
-automation:
-  - alias: "Heat pump low efficiency"
-    trigger:
-      - platform: numeric_state
-        entity_id: sensor.cop
-        below: 2.0
-        for: "00:30:00"
-    action:
-      - service: notify.mobile_app
-        data:
-          message: "Heat pump COP low: {{ states('sensor.cop') }}"
-```
-
-#### Energy Monitoring Dashboard
-Add these entities to your energy dashboard:
-- `sensor.power_consumption` (Power)
-- `sensor.energy_consumption` (Energy)
 
 ## Entity State Management
 
@@ -366,17 +207,7 @@ Entities automatically restore their last known values after Home Assistant rest
 
 ## Integration Options
 
-The integration can be reconfigured after setup:
-
-1. **Go to**: Settings → Devices & Services → Grant Aerona3
-2. **Click**: Configure
-3. **Modify**: Connection settings
-4. **Test**: New configuration
-
-### Reconfiguration Options
-- Change scan interval for performance tuning
-- Update IP address if heat pump network changes
-- Modify port/slave ID for troubleshooting
+**Settings → Devices & Services → Grant Aerona3 → Configure** changes the scan interval, flow rate, hardware toggles and experimental features. The integration reloads when you save. To change the connection details, remove the integration and add it again.
 
 ## Best Practices
 

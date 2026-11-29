@@ -6,7 +6,7 @@ This guide will walk you through installing the Grant Aerona3 Heat Pump integrat
 
 Before installing, ensure you have:
 
-- **Home Assistant** 2023.1 or newer
+- **Home Assistant** 2025.9.0 or newer
 - **Grant Aerona3 Heat Pump** 
 - **MODBUS to Ethernet/USB Adapter** 
 - **Modbus TCP enabled** on your heat pump (usually enabled by default)
@@ -105,21 +105,7 @@ button-card
    /config/custom_components/grant_aerona3/
    ```
 
-2. Your directory structure should look like:
-   ```
-   /config/
-   ├── custom_components/
-   │   └── grant_aerona3/
-   │       ├── __init__.py
-   │       ├── config_flow.py
-   │       ├── coordinator.py
-   │       ├── sensor.py
-   │       ├── binary_sensor.py
-   │       ├── switch.py
-   │       ├── number.py
-   │       ├── const.py
-   │       └── manifest.json
-   ```
+2. Copy the whole folder, including its `translations` and `brand` subfolders.
 
 ### Step 3: Restart Home Assistant
 Restart Home Assistant to load the integration.
@@ -168,6 +154,10 @@ Enter your heat pump's network details:
 - **Slave ID**: The Modbus device ID - Grant Aerona3 typically uses ID 1
 - **Scan Interval**: How frequently to read data from the heat pump (30 seconds is recommended)
 
+For a USB-RS485 adapter, choose the **serial** connection type and enter the device path (for example `/dev/ttyUSB0`); the defaults match the unit (19200, 8, none, 2).
+
+The next screen asks which hardware you have. Tick only what is fitted.
+
 ### Step 4: Test Connection
 
 1. Click **Submit**
@@ -178,7 +168,7 @@ Enter your heat pump's network details:
 ## Post-Installation Setup
 
 ### Step 1: Verify Entities
-After successful installation, you should see 150+ new entities:
+After successful installation, you should see entities for the hardware you ticked (150+ with everything ticked):
 
 1. Go to **Settings** → **Devices & Services**
 2. Find "Grant Aerona3 Heat Pump" 
@@ -187,7 +177,7 @@ After successful installation, you should see 150+ new entities:
 ### Step 2: Configure Flow Rate (Important!)
 For accurate COP (Coefficient of Performance) calculations:
 
-1. Find the **"Grant Aerona3 Flow Rate"** number entity
+1. Find the **ASHP Flow Rate** number entity
 2. Set it to your measured flow rate (see [Flow Rate Measurement Guide](flow_rate_guide.md))
 3. Typical values:
    - **6kW model**: 15-18 L/min

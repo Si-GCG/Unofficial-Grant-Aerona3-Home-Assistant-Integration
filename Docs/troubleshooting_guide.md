@@ -72,7 +72,7 @@ The heat pump's error codes (such as `LC` for an incomplete anti-legionella cycl
 1. ✅ **Check IP format**: Must be valid IPv4 (e.g., 192.168.1.100)
 2. ✅ **Port range**: Must be 1-65535
 3. ✅ **Slave ID range**: Must be 1-247
-4. ✅ **Scan interval**: Must be 10-300 seconds
+4. ✅ **Scan interval**: Must be 5-3600 seconds
 
 ## Connection Issues
 
@@ -156,6 +156,17 @@ The heat pump's error codes (such as `LC` for an incomplete anti-legionella cycl
 2. ✅ **Switch it to the matching `number.*` entity** — go to Settings → Devices & Services → Grant Aerona3 → Entities, search for the setting by name, and copy the `number.` entity ID shown there (the exact slug can vary slightly by Home Assistant version, so copy it rather than guessing).
 3. ✅ **Dashboard cards that need a read-only display** (e.g. a stat card) still work fine pointing at a `number.*` entity — it just also lets you edit the value from that card, which for most setpoint cards is the more useful behaviour anyway.
 4. This only affects registers that were *writable* (setpoints). Read-only diagnostic registers (e.g. temperature readings, error codes) kept their `sensor.*` entity unchanged.
+
+## Flow Offset and Room Trim (experimental)
+
+| What you see | Why | What to do |
+|---|---|---|
+| A change to the offset is refused | At most 24 writes a day, 30 minutes apart | Wait and try again |
+| The offset went back to 0 | The curve was edited outside the integration, or the trim lost its room sensor or was turned off | Check Tm1 and Tm2 are what you want |
+| The trim stays at its limit | The base curve is too high or too low, or the sensor's room is unusually warm or cold | Adjust the curve, or choose a steadier room sensor |
+| The trim does nothing | The unit is in cooling mode, or the room is inside the dead band | Check the `last_reason` attribute |
+
+`last_reason` shows `off` until the trim's first check after a restart or options change.
 
 ## Data Issues
 

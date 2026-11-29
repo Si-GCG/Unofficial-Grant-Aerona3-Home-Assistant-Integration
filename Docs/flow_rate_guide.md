@@ -135,7 +135,7 @@ Once you've measured your flow rate:
 ### Step 1: Find the Entity
 1. Go to **Settings** → **Devices & Services**
 2. Find **Grant Aerona3 Heat Pump**
-3. Look for **"Grant Aerona3 Flow Rate"** number entity
+3. Look for **ASHP Flow Rate** number entity (`number.ashp_flow_rate`)
 
 ### Step 2: Set the Value
 1. Click on the entity
@@ -144,11 +144,8 @@ Once you've measured your flow rate:
 4. Range: 10-50 L/min, step 0.5
 
 ### Step 3: Verify COP Calculation
-1. Check the **"Grant Aerona3 COP"** sensor
-2. In attributes, you should see:
-   - `calculation_method: "accurate_with_flow_rate"`
-   - `flow_rate_used: "XX.X L/min"`
-   - `formula: "COP = (Flow Rate × Specific Heat × ΔT) / Electrical Power"`
+1. Check the **ASHP Coefficient of Performance** sensor
+2. Its `flow_rate` attribute shows the value used
 
 ## Validating Your Flow Rate
 
@@ -177,12 +174,12 @@ automation:
   - alias: "Adjust flow rate for winter"
     trigger:
       - platform: numeric_state
-        entity_id: sensor.outdoor_temperature
+        entity_id: sensor.ashp_outdoor_air_temperature
         below: 5
     action:
       - service: number.set_value
         target:
-          entity_id: number.flow_rate
+          entity_id: number.ashp_flow_rate
         data:
           value: 22  # Winter flow rate
 ```
