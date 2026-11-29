@@ -35,6 +35,9 @@ Take a Home Assistant backup first, then restart Home Assistant after updating.
 - Negative setpoints can be written, and values are rounded rather than truncated
 - Saving the options could leave every entity unavailable until a reload
 
+### Thanks
+- MikeyP, for testing the USB serial version of the integration
+
 ## Pre-releases leading to 1.4.0
 
 | Version | Change |

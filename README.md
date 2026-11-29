@@ -164,6 +164,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 - Grant Engineering for the Aerona3 heat pump series
 - The Home Assistant community
+- MikeyP, for testing the USB serial connection
 - Contributors and testers who helped improve this integration
 
 ## Useful Links
