@@ -2,9 +2,12 @@
 
 Releases are listed newest first. Downloads are on the [releases page](https://github.com/Si-GCG/Unofficial-Grant-Aerona3-Home-Assistant-Integration/releases).
 
-Versions 1.1.5 to 1.4.0b1 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
+Versions 1.1.5 to 1.5.0b1 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
 
-## Unreleased
+## 1.5.0b1 (pre-release)
+
+### Changed
+- The minimum gap between flow temperature writes is now an option (15 to 120 minutes, default 30). It applies to the WC room trim too; the default matches the old fixed 30 minutes
 
 ### Added
 - **Experimental:** the Zone 1 room trim now also works with a fixed flow temperature. It sets the flow temperature from the room sensor, learns the flow your house needs at each outdoor temperature, pauses during hot water, and gives your setting back when turned off. New options: minimum flow temperature, minimum minutes between writes. New *Reset learned flow curve* button
