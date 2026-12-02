@@ -115,6 +115,8 @@ class GrantAerona3Coordinator(DataUpdateCoordinator[Dict[str, Any]]):
         self.last_poll_seconds: float | None = None
         # Flow offset managers by zone, filled in by async_setup_entry
         self.flow_offsets: dict[int, Any] = {}
+        # Fixed-flow room control, filled in by async_setup_entry
+        self.fixed_flow: Any = None
 
     async def _async_update_data(self) -> Dict[str, Any]:
         try:

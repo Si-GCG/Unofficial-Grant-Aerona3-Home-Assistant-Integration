@@ -23,8 +23,13 @@ from .const import (
     CONF_HAS_REMOTE_OUTDOOR_SENSOR,
     CONF_HAS_TARIFF_CONTROL,
     CONF_MAX_FLOW_TEMP,
+    CONF_TRIM_DEAD_BAND,
+    CONF_TRIM_ENABLED,
+    CONF_TRIM_MIN_FLOW,
     CONF_TRIM_WRITE_GAP,
     DEFAULT_MAX_FLOW_TEMP,
+    DEFAULT_TRIM_DEAD_BAND,
+    DEFAULT_TRIM_MIN_FLOW,
     DEFAULT_TRIM_WRITE_GAP,
     FEATURE_ZONE2,
     INPUT_REGISTER_MAP,
@@ -34,6 +39,8 @@ from .const import (
 )
 from .coordinator import GrantAerona3Coordinator
 from .features import get_feature, register_enabled
+from .fixed_flow import settings_from_options
+from .fixed_flow_manager import STORE_VERSION as FIXED_STORE_VERSION, FixedFlowManager
 from .flow_offset import WriteLimiter
 from .flow_offset_manager import STORE_VERSION, FlowOffsetManager
 
@@ -107,13 +114,14 @@ def _remove_disabled_entities(hass: HomeAssistant, entry: ConfigEntry, features:
 
 
 async def _async_setup_flow_offsets(
-    hass: HomeAssistant, entry: ConfigEntry, coordinator: GrantAerona3Coordinator
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: GrantAerona3Coordinator,
+    limiter: WriteLimiter,
 ) -> dict[int, FlowOffsetManager]:
     """Create the per-zone flow offset managers (experimental, opt-in) and hook them up."""
     if CONF_EXPERIMENTAL_FLOW_OFFSET not in coordinator.features:
         return {}
-    gap_min = float(get_feature(entry, CONF_TRIM_WRITE_GAP, DEFAULT_TRIM_WRITE_GAP))
-    limiter = WriteLimiter(min_interval_s=gap_min * 60.0)
     zones = [1] + ([2] if FEATURE_ZONE2 in coordinator.features else [])
     managers: dict[int, FlowOffsetManager] = {}
     for zone in zones:
@@ -132,6 +140,43 @@ async def _async_setup_flow_offsets(
         entry.async_on_unload(coordinator.async_add_listener(manager.on_coordinator_update))
         managers[zone] = manager
     return managers
+
+
+async def _async_setup_fixed_flow(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: GrantAerona3Coordinator,
+    limiter: WriteLimiter,
+) -> FixedFlowManager:
+    """Create the fixed-flow manager; give a setpoint back if the feature was switched off while on."""
+    manager = FixedFlowManager(
+        coordinator,
+        Store(hass, FIXED_STORE_VERSION, f"{DOMAIN}_fixed_flow_{entry.entry_id}"),
+        limiter,
+        time.monotonic,
+        lambda: settings_from_options(
+            float(get_feature(entry, CONF_TRIM_MIN_FLOW, DEFAULT_TRIM_MIN_FLOW)),
+            float(get_feature(entry, CONF_MAX_FLOW_TEMP, DEFAULT_MAX_FLOW_TEMP)),
+            float(get_feature(entry, CONF_TRIM_DEAD_BAND, DEFAULT_TRIM_DEAD_BAND)),
+        ),
+    )
+    await manager.async_load()
+    in_use = CONF_EXPERIMENTAL_FLOW_OFFSET in coordinator.features and get_feature(
+        entry, CONF_TRIM_ENABLED, False
+    )
+    if not in_use:
+        if manager.active:
+            await manager.async_tick(
+                enabled=False, outdoor=None, room=None, room_age_s=None, target=20.0, cooling=False
+            )
+            if manager.active:
+                _LOGGER.warning("Could not give the Zone 1 fixed flow setpoint back; it is still the controller's value")
+        return manager
+    offset_manager = coordinator.flow_offsets.get(1)
+    if offset_manager is not None:
+        offset_manager.paused = manager.active
+    entry.async_on_unload(coordinator.async_add_listener(manager.on_coordinator_update))
+    return manager
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -167,7 +212,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN][entry.entry_id] = coordinator
 
         # Flow offset managers (one per zone), listening to every poll
-        coordinator.flow_offsets = await _async_setup_flow_offsets(hass, entry, coordinator)
+        gap_min = float(get_feature(entry, CONF_TRIM_WRITE_GAP, DEFAULT_TRIM_WRITE_GAP))
+        limiter = WriteLimiter(min_interval_s=gap_min * 60.0)
+        coordinator.flow_offsets = await _async_setup_flow_offsets(hass, entry, coordinator, limiter)
+        coordinator.fixed_flow = await _async_setup_fixed_flow(hass, entry, coordinator, limiter)
 
         # Clean up entities left over from previously enabled features
         _remove_disabled_entities(hass, entry, coordinator.features)

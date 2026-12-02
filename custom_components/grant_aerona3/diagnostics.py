@@ -116,5 +116,13 @@ async def async_get_config_entry_diagnostics(
             f"{'confirmed' if decoded.confirmed else 'inferred'}): {decoded.description}"
         )
     diagnostics["error_history_newest_first"] = history
+    fixed = getattr(coordinator, "fixed_flow", None)
+    if fixed is not None:
+        controller = fixed.controller
+        diagnostics["fixed_flow"] = {
+            "active": fixed.active,
+            "correction": controller.correction if controller else None,
+            "curve": controller.curve.to_list() if controller else None,
+        }
     diagnostics["registers"] = registers
     return diagnostics
