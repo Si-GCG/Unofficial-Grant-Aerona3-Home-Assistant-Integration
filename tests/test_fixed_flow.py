@@ -209,3 +209,9 @@ def test_off_target_steady_without_cap_does_not_learn():
     for k in range(13):
         tick(c, now=20000.0 + 900.0 * k, room=20.5, current_setpoint=32.0)
     assert c.correction >= 2.0
+
+
+def test_settings_from_options_uses_given_values():
+    s = ff.settings_from_options(26.0, 50.0, 0.4)
+    assert (s.min_flow, s.max_flow, s.dead_band) == (26.0, 50.0, 0.4)
+    assert s.step == ff.FixedFlowSettings().step

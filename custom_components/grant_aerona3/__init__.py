@@ -23,7 +23,9 @@ from .const import (
     CONF_HAS_REMOTE_OUTDOOR_SENSOR,
     CONF_HAS_TARIFF_CONTROL,
     CONF_MAX_FLOW_TEMP,
+    CONF_TRIM_WRITE_GAP,
     DEFAULT_MAX_FLOW_TEMP,
+    DEFAULT_TRIM_WRITE_GAP,
     FEATURE_ZONE2,
     INPUT_REGISTER_MAP,
     HOLDING_REGISTER_MAP,
@@ -110,7 +112,8 @@ async def _async_setup_flow_offsets(
     """Create the per-zone flow offset managers (experimental, opt-in) and hook them up."""
     if CONF_EXPERIMENTAL_FLOW_OFFSET not in coordinator.features:
         return {}
-    limiter = WriteLimiter()
+    gap_min = float(get_feature(entry, CONF_TRIM_WRITE_GAP, DEFAULT_TRIM_WRITE_GAP))
+    limiter = WriteLimiter(min_interval_s=gap_min * 60.0)
     zones = [1] + ([2] if FEATURE_ZONE2 in coordinator.features else [])
     managers: dict[int, FlowOffsetManager] = {}
     for zone in zones:

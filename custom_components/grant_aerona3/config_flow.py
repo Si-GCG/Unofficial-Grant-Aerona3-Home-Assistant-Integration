@@ -57,16 +57,21 @@ from .const import (
     CONF_TRIM_DEAD_BAND,
     CONF_TRIM_ENABLED,
     CONF_TRIM_INTERVAL,
+    CONF_TRIM_MIN_FLOW,
     CONF_TRIM_SENSOR,
+    CONF_TRIM_WRITE_GAP,
     DEFAULT_FEATURES,
     DEFAULT_MAX_FLOW_TEMP,
     DEFAULT_TRIM_CAP,
     DEFAULT_TRIM_DEAD_BAND,
     DEFAULT_TRIM_INTERVAL,
+    DEFAULT_TRIM_MIN_FLOW,
+    DEFAULT_TRIM_WRITE_GAP,
     ZONES_SINGLE,
     ZONES_DUAL,
 )
 from .features import get_feature
+from .fixed_flow import settings_error as fixed_settings_error, settings_from_options
 from .flow_controller import Settings, settings_error
 
 _LOGGER = logging.getLogger(__name__)
@@ -377,13 +382,27 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Configure the experimental room-temperature trim."""
-        if user_input is not None:
-            self._init_input.update(user_input)
-            return await self._after_trim()
-
         entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen = settings_from_options(
+                user_input[CONF_TRIM_MIN_FLOW],
+                float(self._init_input.get(CONF_MAX_FLOW_TEMP, DEFAULT_MAX_FLOW_TEMP)),
+                user_input[CONF_TRIM_DEAD_BAND],
+            )
+            error = fixed_settings_error(chosen)
+            if error is None:
+                self._init_input.update(user_input)
+                return await self._after_trim()
+            errors["base"] = error
+
+        def current(key: str, default: Any = None) -> Any:
+            if user_input is not None:
+                return user_input.get(key, default)
+            return get_feature(entry, key, default)
+
         warning = self._coil7_warning()
-        existing = get_feature(entry, CONF_TRIM_SENSOR, None)
+        existing = current(CONF_TRIM_SENSOR)
         sensor_key = (
             vol.Required(CONF_TRIM_SENSOR, default=existing)
             if existing
@@ -398,19 +417,28 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     ),
                     vol.Required(
                         CONF_TRIM_INTERVAL,
-                        default=get_feature(entry, CONF_TRIM_INTERVAL, DEFAULT_TRIM_INTERVAL),
+                        default=current(CONF_TRIM_INTERVAL, DEFAULT_TRIM_INTERVAL),
                     ): vol.All(vol.Coerce(int), vol.Range(min=10, max=240)),
                     vol.Required(
                         CONF_TRIM_DEAD_BAND,
-                        default=get_feature(entry, CONF_TRIM_DEAD_BAND, DEFAULT_TRIM_DEAD_BAND),
+                        default=current(CONF_TRIM_DEAD_BAND, DEFAULT_TRIM_DEAD_BAND),
                     ): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=1.0)),
                     vol.Required(
                         CONF_TRIM_CAP,
-                        default=get_feature(entry, CONF_TRIM_CAP, DEFAULT_TRIM_CAP),
+                        default=current(CONF_TRIM_CAP, DEFAULT_TRIM_CAP),
                     ): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=5.0)),
+                    vol.Required(
+                        CONF_TRIM_MIN_FLOW,
+                        default=current(CONF_TRIM_MIN_FLOW, DEFAULT_TRIM_MIN_FLOW),
+                    ): vol.All(vol.Coerce(float), vol.Range(min=23.0, max=45.0)),
+                    vol.Required(
+                        CONF_TRIM_WRITE_GAP,
+                        default=current(CONF_TRIM_WRITE_GAP, DEFAULT_TRIM_WRITE_GAP),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=15, max=120)),
                 }
             ),
             description_placeholders={"coil7_warning": warning},
+            errors=errors,
         )
 
     def _coil7_warning(self) -> str:

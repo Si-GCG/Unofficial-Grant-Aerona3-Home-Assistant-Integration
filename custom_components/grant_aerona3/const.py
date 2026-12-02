@@ -88,9 +88,13 @@ CONF_TRIM_SENSOR = "room_trim_sensor"
 CONF_TRIM_INTERVAL = "room_trim_interval_min"
 CONF_TRIM_DEAD_BAND = "room_trim_dead_band"
 CONF_TRIM_CAP = "room_trim_cap"
+CONF_TRIM_MIN_FLOW = "room_trim_min_flow"
+CONF_TRIM_WRITE_GAP = "room_trim_write_gap_min"
 DEFAULT_TRIM_INTERVAL = 30
 DEFAULT_TRIM_DEAD_BAND = 0.3
 DEFAULT_TRIM_CAP = 3.0
+DEFAULT_TRIM_MIN_FLOW = 25.0
+DEFAULT_TRIM_WRITE_GAP = 30
 
 # Flow temperature controller (experimental)
 CONF_EXPERIMENTAL_FLOW_CONTROLLER = "experimental_flow_controller"

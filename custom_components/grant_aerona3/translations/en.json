@@ -113,17 +113,21 @@
       },
       "trim": {
         "title": "Room temperature trim",
-        "description": "Pick the room temperature sensor to follow (not the heat pump's own controller reading unless it sits in a representative room). Every interval the offset moves by at most 0.5 degrees, never beyond the limit below.\n\n{coil7_warning}",
+        "description": "Pick the room temperature sensor to follow (not the heat pump's own controller reading unless it sits in a representative room). With weather compensation the offset moves by at most 0.5 degrees each check, never beyond the limit below. With a fixed flow temperature the trim sets the flow temperature itself, learning what your house needs at each outdoor temperature over a few days.\n\n{coil7_warning}",
         "data": {
           "room_trim_sensor": "Room temperature sensor",
           "room_trim_interval_min": "Check interval (minutes)",
           "room_trim_dead_band": "Dead band (°C)",
-          "room_trim_cap": "Maximum offset (°C)"
+          "room_trim_cap": "Maximum offset (°C)",
+          "room_trim_min_flow": "Minimum flow temperature (°C)",
+          "room_trim_write_gap_min": "Minimum minutes between writes"
         },
         "data_description": {
           "room_trim_interval_min": "How often the trim looks at the room (10-240 minutes). Heating systems respond slowly, so 30 or more is sensible.",
           "room_trim_dead_band": "No change while the room is within this distance of the target.",
-          "room_trim_cap": "The trim never moves the offset beyond plus or minus this value."
+          "room_trim_cap": "The trim never moves the offset beyond plus or minus this value.",
+          "room_trim_min_flow": "Fixed flow temperature mode only: the lowest flow temperature the trim will set (23-45). It must be below the maximum flow temperature on the previous page.",
+          "room_trim_write_gap_min": "The shortest time between changes written to the heat pump (15-120 minutes). Every change is stored in the unit's memory, so this protects it; at most 24 changes a day are written however short this is."
         }
       },
       "controller": {

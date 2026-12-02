@@ -203,3 +203,7 @@ class FixedFlowController:
         self.curve.absorb(outdoor, delta, s.min_flow, s.max_flow)
         self.correction -= delta
         return delta
+
+
+def settings_from_options(min_flow: float, max_flow: float, dead_band: float) -> FixedFlowSettings:
+    return FixedFlowSettings(min_flow=min_flow, max_flow=max_flow, dead_band=dead_band)
