@@ -61,6 +61,10 @@ class FixedFlowManager:
         return self._active
 
     @property
+    def restore_pending(self) -> bool:
+        return self._restore_pending
+
+    @property
     def saved_raw(self) -> Optional[int]:
         return self._saved_raw
 
@@ -176,8 +180,9 @@ class FixedFlowManager:
             result = self.controller.tick(
                 now=now, outdoor=outdoor, room=room, room_age_s=room_age_s, target=target,
                 current_setpoint=raw * SCALE, cooling=cooling, dhw=dhw,
+                can_write=self._limiter.can_write(now),
             )
-            if result.write and self._limiter.can_write(now):
+            if result.write:
                 if await self._write(int(round(result.flow / SCALE))):
                     self._limiter.record(now)
             self._save()

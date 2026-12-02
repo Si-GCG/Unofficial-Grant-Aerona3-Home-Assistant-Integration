@@ -23,7 +23,8 @@ class LearnedCurve:
 
     @classmethod
     def seed(cls, outdoor: float, flow: float, slope: float = SEED_SLOPE) -> "LearnedCurve":
-        return cls([flow + slope * (KNOT_MIN + i * KNOT_STEP - outdoor) for i in range(KNOT_COUNT)])
+        anchor = max(KNOT_MIN, min(outdoor, KNOT_MIN + KNOT_STEP * (KNOT_COUNT - 1)))
+        return cls([flow + slope * (KNOT_MIN + i * KNOT_STEP - anchor) for i in range(KNOT_COUNT)])
 
     @classmethod
     def from_list(cls, knots: list[float]) -> "LearnedCurve":
@@ -66,6 +67,7 @@ class FixedFlowSettings:
     steady_range: float = 0.2
     learn_band: float = 1.5
     write_threshold: float = 0.5
+    write_hysteresis: float = 0.25
     dhw_recovery_s: float = 1800.0
 
 
@@ -83,6 +85,13 @@ def settings_error(s: FixedFlowSettings) -> str | None:
     if s.min_flow >= s.max_flow or s.min_flow < FLOOR_C:
         return "flow_limits"
     return None
+
+
+def fixed_intent(heating: bool, mode: str | None, active: bool) -> bool | None:
+    """True: run fixed-flow control. False: not wanted. None: mode unknown while active, hold."""
+    if mode is None and active:
+        return None
+    return heating and mode == "fixed"
 
 
 def _half(value: float) -> float:
@@ -137,6 +146,7 @@ class FixedFlowController:
         current_setpoint: float,
         cooling: bool,
         dhw: bool = False,
+        can_write: bool = True,
     ) -> FixedFlowResult:
         s = self.settings
         if cooling:
@@ -154,20 +164,24 @@ class FixedFlowController:
         if room is None or room_age_s is None or room_age_s > s.stale_s:
             self._samples.clear()
             reason = "sensor_unavailable" if room is None else "sensor_stale"
+            target_flow = max(s.min_flow, min(s.max_flow, curve_flow))
             flow = max(s.min_flow, min(s.max_flow, _half(curve_flow)))
-            write = abs(flow - current_setpoint) >= s.write_threshold - 1e-9
+            write = can_write and self._should_write(target_flow, flow, current_setpoint)
             return FixedFlowResult(flow, write, reason, curve_flow, self.correction, 0.0)
 
         error = target - room
         before = self.correction
-        if error > s.dead_band:
-            self.correction = min(s.correction_cap, before + s.step)
-        elif error < -s.dead_band:
-            self.correction = max(-s.correction_cap, before - s.step)
+        if can_write:
+            if error > s.dead_band:
+                self.correction = min(s.correction_cap, before + s.step)
+            elif error < -s.dead_band:
+                self.correction = max(-s.correction_cap, before - s.step)
         unclamped = _half(curve_flow + self.correction)
         flow = max(s.min_flow, min(s.max_flow, unclamped))
         clamped = flow != unclamped
-        if abs(error) <= s.dead_band:
+        if not can_write:
+            reason = "write_wait"
+        elif abs(error) <= s.dead_band:
             reason = "in_dead_band"
         elif clamped or self.correction == before:
             reason = "at_limit"
@@ -177,9 +191,19 @@ class FixedFlowController:
         pinned = (error > s.dead_band and self.correction >= s.correction_cap) or (
             error < -s.dead_band and self.correction <= -s.correction_cap
         )
-        absorbed = self._learn(now, room, target, outdoor, clamped, pinned)
-        write = abs(flow - current_setpoint) >= s.write_threshold - 1e-9
+        absorbed = self._learn(now, room, target, outdoor, clamped, pinned) if can_write else 0.0
+        target_flow = max(s.min_flow, min(s.max_flow, curve_flow + self.correction))
+        write = can_write and self._should_write(target_flow, flow, current_setpoint)
         return FixedFlowResult(flow, write, reason, curve_flow, self.correction, absorbed)
+
+    def _should_write(self, target_flow: float, flow: float, current: float) -> bool:
+        """A step of 0.5 C, and at least 0.25 C more than rounding noise unless at a limit."""
+        s = self.settings
+        if abs(flow - current) < s.write_threshold - 1e-9:
+            return False
+        if flow in (s.min_flow, s.max_flow):
+            return True
+        return abs(target_flow - current) >= s.write_threshold + s.write_hysteresis - 1e-9
 
     def _learn(
         self, now: float, room: float, target: float, outdoor: float, clamped: bool, pinned: bool

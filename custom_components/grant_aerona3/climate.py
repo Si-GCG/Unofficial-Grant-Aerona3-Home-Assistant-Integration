@@ -43,7 +43,7 @@ from .const import (
     MODEL,
 )
 from .features import get_feature
-from .fixed_flow import DhwFilter
+from .fixed_flow import KNOT_MIN, KNOT_STEP, DhwFilter, fixed_intent
 from .flow_controller import OutdoorAverage, outdoor_temperature
 from .trim_controller import decide
 
@@ -242,7 +242,12 @@ class GrantAerona3RoomTrim(ClimateEntity, RestoreEntity):
         input_regs = (self._coordinator.data or {}).get("input_registers", {})
         cooling = input_regs.get(10) == COOLING_MODE
         heating = self._attr_hvac_mode == HVACMode.HEAT
-        fixed_wanted = heating and self._manager.mode == "fixed"
+        intent = fixed_intent(heating, self._manager.mode, self._fixed.active)
+        if intent is None:
+            self._last_reason = "mode_unknown"
+            self.async_write_ha_state()
+            return
+        fixed_wanted = intent
         if fixed_wanted or self._fixed.active:
             await self._async_fixed_tick(fixed_wanted, room, age, cooling, input_regs)
             if fixed_wanted:
@@ -305,7 +310,7 @@ class GrantAerona3RoomTrim(ClimateEntity, RestoreEntity):
             "room_correction": round(controller.correction, 2) if controller else None,
             "outdoor_used": round(outdoor, 1) if outdoor is not None else None,
             "learned_curve": (
-                [[-6.0 + 3.0 * i, round(k, 1)] for i, k in enumerate(controller.curve.to_list())]
+                [[KNOT_MIN + KNOT_STEP * i, round(k, 1)] for i, k in enumerate(controller.curve.to_list())]
                 if controller
                 else None
             ),

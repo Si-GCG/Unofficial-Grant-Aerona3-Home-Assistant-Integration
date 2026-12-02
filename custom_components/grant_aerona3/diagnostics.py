@@ -121,6 +121,8 @@ async def async_get_config_entry_diagnostics(
         controller = fixed.controller
         diagnostics["fixed_flow"] = {
             "active": fixed.active,
+            "restore_pending": fixed.restore_pending,
+            "saved_setpoint": fixed.saved_raw / 10 if fixed.saved_raw is not None else None,
             "correction": controller.correction if controller else None,
             "curve": controller.curve.to_list() if controller else None,
         }

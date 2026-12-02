@@ -267,7 +267,7 @@ class FlowOffsetManager:
     async def _reapply(self, mode: str) -> None:
         """Carry the shared offset across a WC/fixed mode flip."""
         async with self._lock:
-            if self._paused or self.mode != mode:
+            if self._paused or self.mode != mode or (mode == "fixed" and self.trim_active):
                 return
             ok, wrote = await self._apply(mode, self._requested)
             if ok and wrote:

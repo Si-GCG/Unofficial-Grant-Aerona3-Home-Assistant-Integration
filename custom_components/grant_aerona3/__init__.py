@@ -2,11 +2,13 @@
 from __future__ import annotations
 import logging
 import time
+from datetime import timedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
 from .const import (
@@ -167,11 +169,19 @@ async def _async_setup_fixed_flow(
     )
     if not in_use:
         if manager.active:
-            await manager.async_tick(
-                enabled=False, outdoor=None, room=None, room_age_s=None, target=20.0, cooling=False
-            )
+            async def give_back(_now=None) -> None:
+                await manager.async_tick(
+                    enabled=False, outdoor=None, room=None, room_age_s=None, target=20.0, cooling=False
+                )
+                if not manager.active and unsub:
+                    unsub.pop()()
+
+            unsub: list = []
+            await give_back()
             if manager.active:
-                _LOGGER.warning("Could not give the Zone 1 fixed flow setpoint back; it is still the controller's value")
+                _LOGGER.warning("Could not give the Zone 1 fixed flow setpoint back yet; retrying every 10 minutes")
+                unsub.append(async_track_time_interval(hass, give_back, timedelta(minutes=10)))
+                entry.async_on_unload(lambda: unsub.pop()() if unsub else None)
         return manager
     offset_manager = coordinator.flow_offsets.get(1)
     if offset_manager is not None:

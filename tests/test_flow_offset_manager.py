@@ -285,3 +285,13 @@ def test_reapply_queued_before_pausing_does_nothing():
     for coro in tasks:
         asyncio.run(coro)
     assert coord.writes == []
+
+
+def test_flip_to_fixed_while_trim_active_does_not_write():
+    mgr, coord, tasks = _flip_setup()
+    mgr.trim_active = True
+    coord.data["coil_registers"][2] = False
+    mgr.on_coordinator_update()
+    for coro in tasks:
+        asyncio.run(coro)
+    assert coord.writes == []

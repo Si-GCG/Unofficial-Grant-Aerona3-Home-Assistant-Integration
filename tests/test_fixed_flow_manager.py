@@ -48,6 +48,11 @@ def make(coord=None, store=None, now=50000.0, limiter=None):
     return mgr, coord, store, limiter, clock
 
 
+def start(mgr, **kw):
+    tick(mgr, **kw)
+    return tick(mgr, **kw)
+
+
 def tick(mgr, **kw):
     args = dict(
         enabled=True, outdoor=10.0, room=19.0, room_age_s=60.0, target=21.0, cooling=False
@@ -58,14 +63,14 @@ def tick(mgr, **kw):
 
 def test_start_saves_setpoint_seeds_curve_and_writes():
     mgr, coord, *_ = make()
-    tick(mgr)
+    start(mgr)
     assert mgr.active and mgr.saved_raw == 300
-    assert coord.writes == [(2, 305)]
+    assert coord.writes == [(2, 310)]
 
 
 def test_off_restores_saved_setpoint_ignoring_the_write_limiter():
     mgr, coord, _, limiter, _ = make()
-    tick(mgr)
+    start(mgr)
     for i in range(24):
         limiter.record(i * 2000.0)
     tick(mgr, enabled=False)
@@ -75,7 +80,7 @@ def test_off_restores_saved_setpoint_ignoring_the_write_limiter():
 
 def test_failed_restore_retries_next_tick():
     mgr, coord, *_ = make()
-    tick(mgr)
+    start(mgr)
     coord.fail_on = 2
     tick(mgr, enabled=False)
     assert mgr.active is True
@@ -88,22 +93,22 @@ def test_limiter_blocks_normal_writes_but_not_state():
     mgr, coord, _, limiter, _ = make()
     for i in range(24):
         limiter.record(i * 2000.0)
-    tick(mgr)
+    start(mgr)
     assert coord.writes == []
-    assert mgr.controller.correction == 0.5
+    assert mgr.controller.correction == 0.0
 
 
 def test_hand_edit_releases_after_two_polls_and_keeps_user_value():
     mgr, coord, *_ = make()
     released = []
     mgr.on_release = lambda: released.append(1)
-    tick(mgr)
+    start(mgr)
     coord.data["holding_registers"][2] = 400
     mgr.on_coordinator_update()
     assert mgr.active
     mgr.on_coordinator_update()
     assert mgr.active is False and released == [1]
-    assert coord.writes == [(2, 305)]
+    assert coord.writes == [(2, 310)]
     assert mgr.saved_raw is None
 
 
@@ -111,18 +116,18 @@ def test_missing_register_is_not_a_hand_edit():
     mgr, coord, *_ = make()
     released = []
     mgr.on_release = lambda: released.append(1)
-    tick(mgr)
+    start(mgr)
     del coord.data["holding_registers"][2]
     for _ in range(5):
         mgr.on_coordinator_update()
     assert mgr.active and released == []
     assert tick(mgr) is None
-    assert coord.writes == [(2, 305)]
+    assert coord.writes == [(2, 310)]
 
 
 def test_failed_poll_does_not_learn_or_write():
     mgr, coord, *_ = make()
-    tick(mgr)
+    start(mgr)
     n = len(coord.writes)
     r = tick(mgr, outdoor=None)
     assert r.write is False and r.reason == "outdoor_unavailable"
@@ -131,7 +136,7 @@ def test_failed_poll_does_not_learn_or_write():
 
 def test_dhw_tick_writes_nothing_and_keeps_control_active():
     mgr, coord, _, _, clock = make()
-    tick(mgr)
+    start(mgr)
     n = len(coord.writes)
     clock["t"] += 100000.0
     r = tick(mgr, dhw=True)
@@ -143,7 +148,7 @@ def test_dhw_tick_writes_nothing_and_keeps_control_active():
 
 def test_restart_keeps_saved_setpoint_and_curve():
     mgr, coord, store, *_ = make()
-    tick(mgr)
+    start(mgr)
     mgr2, _, _, _, _ = make(coord=coord, store=FakeStore(store.saved))
     assert mgr2.saved_raw == 300 and mgr2.active
     assert mgr2.controller.curve.value(10.0) == pytest.approx(30.0)
@@ -153,7 +158,7 @@ def test_restart_keeps_saved_setpoint_and_curve():
 
 def test_reset_curve_reseeds_on_next_start():
     mgr, coord, *_ = make()
-    tick(mgr)
+    start(mgr)
     asyncio.run(mgr.async_reset_curve())
     tick(mgr, enabled=False)
     coord.data["holding_registers"][2] = 340

@@ -70,12 +70,17 @@ def test_cold_room_steps_correction_up():
     c = make()
     r = tick(c, room=19.0)
     assert r.reason == "stepped" and r.correction == 0.5
-    assert r.flow == 30.5 and r.write is True
+    assert r.flow == 30.5 and r.write is False
+    r = tick(c, now=1900.0, room=19.0)
+    assert r.correction == 1.0 and r.flow == 31.0 and r.write is True
 
 
 def test_warm_room_steps_down():
-    r = tick(make(), room=23.0)
+    c = make()
+    r = tick(c, room=23.0)
     assert r.correction == -0.5 and r.flow == 29.5
+    r = tick(c, now=1900.0, room=23.0)
+    assert r.flow == 29.0 and r.write is True
 
 
 def test_inside_dead_band_holds():
@@ -215,3 +220,39 @@ def test_settings_from_options_uses_given_values():
     s = ff.settings_from_options(26.0, 50.0, 0.4)
     assert (s.min_flow, s.max_flow, s.dead_band) == (26.0, 50.0, 0.4)
     assert s.step == ff.FixedFlowSettings().step
+
+
+def test_seed_anchor_is_clamped_for_extreme_outdoor():
+    assert ff.LearnedCurve.seed(-10.0, 45.0).value(-10.0) == pytest.approx(45.0)
+    assert ff.LearnedCurve.seed(25.0, 28.0).value(25.0) == pytest.approx(28.0)
+
+
+def test_fixed_intent():
+    assert ff.fixed_intent(True, "fixed", False) is True
+    assert ff.fixed_intent(True, "fixed", True) is True
+    assert ff.fixed_intent(True, "wc", True) is False
+    assert ff.fixed_intent(False, "fixed", True) is False
+    assert ff.fixed_intent(True, None, True) is None
+    assert ff.fixed_intent(False, None, True) is None
+    assert ff.fixed_intent(True, None, False) is False
+
+
+def test_no_write_for_a_rounding_flicker():
+    for raw in (38.26, 37.74):
+        c = ff.FixedFlowController(ff.LearnedCurve.seed(10.0, raw), ff.FixedFlowSettings())
+        assert tick(c, current_setpoint=38.0).write is False
+    c = ff.FixedFlowController(ff.LearnedCurve.seed(10.0, 38.8), ff.FixedFlowSettings())
+    r = tick(c, current_setpoint=38.0)
+    assert r.write is True and r.flow == 39.0
+
+
+def test_write_at_the_limit_needs_no_hysteresis():
+    c = ff.FixedFlowController(ff.LearnedCurve.seed(10.0, 60.0), ff.FixedFlowSettings())
+    assert tick(c, current_setpoint=54.5).write is True
+
+
+def test_correction_waits_while_writes_are_refused():
+    c = make()
+    for k in range(10):
+        r = tick(c, now=1000.0 + 900 * k, room=19.0, can_write=False)
+    assert c.correction == 0.0 and r.reason == "write_wait" and r.write is False
