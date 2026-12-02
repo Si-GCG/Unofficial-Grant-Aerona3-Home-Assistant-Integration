@@ -3,6 +3,7 @@ import math
 import pytest
 from conftest import load
 
+load("flow_offset")
 ff = load("fixed_flow")
 
 
@@ -49,3 +50,140 @@ def test_round_trip_and_bad_data():
         ff.LearnedCurve.from_list([1.0])
     with pytest.raises(ValueError):
         ff.LearnedCurve.from_list([float("nan")] * ff.KNOT_COUNT)
+
+
+def make(correction=0.0, **settings):
+    curve = ff.LearnedCurve.seed(10.0, 30.0)
+    return ff.FixedFlowController(curve, ff.FixedFlowSettings(**settings), correction)
+
+
+def tick(c, now=1000.0, **kw):
+    args = dict(
+        now=now, outdoor=10.0, room=21.0, room_age_s=60.0, target=21.0,
+        current_setpoint=30.0, cooling=False,
+    )
+    args.update(kw)
+    return c.tick(**args)
+
+
+def test_cold_room_steps_correction_up():
+    c = make()
+    r = tick(c, room=19.0)
+    assert r.reason == "stepped" and r.correction == 0.5
+    assert r.flow == 30.5 and r.write is True
+
+
+def test_warm_room_steps_down():
+    r = tick(make(), room=23.0)
+    assert r.correction == -0.5 and r.flow == 29.5
+
+
+def test_inside_dead_band_holds():
+    r = tick(make(), room=21.2)
+    assert r.reason == "in_dead_band" and r.write is False
+
+
+def test_correction_capped():
+    c = make()
+    for i in range(10):
+        r = tick(c, now=1000.0 + 900 * i, room=19.0)
+    assert r.correction == 4.0
+    assert r.reason == "at_limit"
+
+
+def test_flow_clamped_to_limits_and_flat_at_extremes():
+    cold = tick(make(), outdoor=-15.0)
+    at_end = tick(make(), outdoor=-6.0)
+    assert cold.flow == at_end.flow and 25.0 <= cold.flow <= 55.0
+    mild = tick(make(), outdoor=25.0)
+    assert mild.flow == tick(make(), outdoor=18.0).flow == 25.0
+
+
+def test_cooling_and_missing_outdoor_do_nothing():
+    for kw in ({"cooling": True}, {"outdoor": None}):
+        c = make(correction=1.0)
+        r = tick(c, room=19.0, **kw)
+        assert r.write is False and r.flow == 30.0 and c.correction == 1.0
+
+
+def test_stale_or_missing_sensor_uses_curve_alone():
+    c = make(correction=2.0)
+    r = tick(c, room=None)
+    assert r.reason == "sensor_unavailable" and r.flow == 30.0
+    r = tick(c, room=19.0, room_age_s=21601.0)
+    assert r.reason == "sensor_stale" and r.flow == 30.0
+    assert c.correction == 2.0
+
+
+def run_steady(c, start, ticks, **kw):
+    results = []
+    for k in range(ticks):
+        results.append(tick(c, now=start + 900.0 * k, room=21.0, current_setpoint=32.0, **kw))
+    return results
+
+
+def test_steady_room_absorbs_correction_without_changing_flow():
+    c = make(correction=2.0)
+    results = run_steady(c, 20000.0, 13)
+    assert c.correction < 2.0
+    assert c.curve.value(10.0) == pytest.approx(30.0 + (2.0 - c.correction))
+    assert all(r.flow == 32.0 for r in results)
+
+
+def test_no_learning_within_settle_time_of_a_target_change():
+    c = make(correction=2.0)
+    c.target_changed(20000.0)
+    run_steady(c, 20000.0, 12)
+    assert c.correction == 2.0
+    run_steady(c, 20000.0 + 900.0 * 12, 1)
+    assert c.correction < 2.0
+
+
+def test_no_learning_when_room_drifting():
+    c = make(correction=2.0)
+    for k in range(13):
+        tick(c, now=20000.0 + 900.0 * k, room=20.8 if k % 2 else 21.2, current_setpoint=32.0)
+    assert c.correction == 2.0
+
+
+def test_no_learning_when_clamped():
+    c = make(correction=2.0, max_flow=30.0)
+    for k in range(13):
+        tick(c, now=20000.0 + 900.0 * k, current_setpoint=30.0)
+    assert c.correction == 2.0
+
+
+def test_settings_error():
+    assert ff.settings_error(ff.FixedFlowSettings(min_flow=55.0, max_flow=55.0)) == "flow_limits"
+    assert ff.settings_error(ff.FixedFlowSettings(min_flow=20.0)) == "flow_limits"
+    assert ff.settings_error(ff.FixedFlowSettings()) is None
+
+
+def test_dhw_pauses_everything_then_recovers():
+    c = make()
+    r = tick(c, now=1000.0, room=19.0, dhw=True)
+    assert r.reason == "dhw" and r.write is False and c.correction == 0.0
+    r = tick(c, now=1600.0, room=19.0)
+    assert r.reason == "dhw_recovery" and c.correction == 0.0
+    r = tick(c, now=2800.0, room=19.0)
+    assert r.reason == "stepped" and c.correction == 0.5
+
+
+def test_dhw_clears_steady_history():
+    c = make(correction=2.0)
+    run_steady(c, 20000.0, 8)
+    tick(c, now=27200.0, current_setpoint=32.0, dhw=True)
+    tick(c, now=29000.0, current_setpoint=32.0)
+    assert c.correction == 2.0
+
+
+def test_dhw_filter_ignores_a_signal_stuck_on():
+    f = ff.DhwFilter()
+    assert f.update(0.0, True) is True
+    assert f.update(10800.0, True) is True
+    assert f.update(10801.0, True) is False
+    assert f.update(20000.0, True) is False
+    assert f.update(20001.0, False) is False
+    assert f.update(30000.0, True) is True
+    g = ff.DhwFilter()
+    assert all(g.update(t, True) for t in range(0, 2300, 300))
