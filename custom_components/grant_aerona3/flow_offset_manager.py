@@ -83,6 +83,7 @@ class FlowOffsetManager:
         self._writing = False
         self.trim_active = False  # set by the climate trim entity
         self._suspect = False  # a write failed part-way: don't judge registers as hand edits
+        self._paused = False  # fixed-flow control owns the registers
 
     # -- state ----------------------------------------------------------
     async def async_load(self) -> None:
@@ -102,6 +103,16 @@ class FlowOffsetManager:
             "baseline": self.baseline,
             "applied": self.applied,
         }
+
+    @property
+    def paused(self) -> bool:
+        return self._paused
+
+    @paused.setter
+    def paused(self, value: bool) -> None:
+        if self._paused and not value:
+            self._tracker.reset()
+        self._paused = value
 
     @property
     def requested_offset(self) -> float:
@@ -195,6 +206,8 @@ class FlowOffsetManager:
 
     async def async_set_offset(self, requested: float) -> bool:
         async with self._lock:
+            if self._paused:
+                return False
             mode = self.mode
             if mode is None or self._read_current(mode) is None:
                 return False
@@ -214,7 +227,7 @@ class FlowOffsetManager:
 
     # -- polling --------------------------------------------------------
     def on_coordinator_update(self) -> None:
-        if self._writing:
+        if self._writing or self._paused:
             return
         mode = self.mode
         if mode is None:
@@ -254,7 +267,7 @@ class FlowOffsetManager:
     async def _reapply(self, mode: str) -> None:
         """Carry the shared offset across a WC/fixed mode flip."""
         async with self._lock:
-            if self.mode != mode:
+            if self._paused or self.mode != mode:
                 return
             ok, wrote = await self._apply(mode, self._requested)
             if ok and wrote:

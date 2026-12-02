@@ -246,3 +246,42 @@ def test_offset_limits_follow_the_baseline():
 def test_offset_limits_unbounded_before_baseline_is_known():
     mgr, *_ = make(FakeCoordinator(holding={}))
     assert mgr.offset_limits() == (float("-inf"), float("inf"))
+
+
+def _flip_setup():
+    store = FakeStore(
+        {
+            "version": 1,
+            "requested_offset": 1.0,
+            "baseline": {"wc": {"tm1": 45.0, "tm2": 30.0}, "fixed": {"fixed": 45.0}},
+        }
+    )
+    mgr, coord, _, _, _, tasks = make(
+        FakeCoordinator(holding={2: 450, 3: 460, 4: 310}), store
+    )
+    mgr.on_coordinator_update()
+    return mgr, coord, tasks
+
+
+def test_paused_offset_manager_ignores_polls_and_refuses_changes():
+    mgr, coord, tasks = _flip_setup()
+    mgr.paused = True
+    coord.data["coil_registers"][2] = False
+    mgr.on_coordinator_update()
+    for coro in tasks:
+        asyncio.run(coro)
+    assert coord.writes == []
+    assert asyncio.run(mgr.async_set_offset(2.0)) is False
+    mgr.paused = False
+    assert asyncio.run(mgr.async_set_offset(2.0)) is True
+
+
+def test_reapply_queued_before_pausing_does_nothing():
+    mgr, coord, tasks = _flip_setup()
+    coord.data["coil_registers"][2] = False
+    mgr.on_coordinator_update()
+    assert tasks
+    mgr.paused = True
+    for coro in tasks:
+        asyncio.run(coro)
+    assert coord.writes == []
