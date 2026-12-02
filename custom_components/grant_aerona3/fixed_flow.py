@@ -62,8 +62,9 @@ class FixedFlowSettings:
     steady_s: float = 7200.0
     settle_s: float = 10800.0
     stale_s: float = 21600.0
-    absorb_fraction: float = 0.1
+    absorb_fraction: float = 0.05
     steady_range: float = 0.2
+    learn_band: float = 1.5
     write_threshold: float = 0.5
     dhw_recovery_s: float = 1800.0
 
@@ -173,11 +174,16 @@ class FixedFlowController:
         else:
             reason = "stepped"
 
-        absorbed = self._learn(now, room, target, outdoor, clamped)
+        pinned = (error > s.dead_band and self.correction >= s.correction_cap) or (
+            error < -s.dead_band and self.correction <= -s.correction_cap
+        )
+        absorbed = self._learn(now, room, target, outdoor, clamped, pinned)
         write = abs(flow - current_setpoint) >= s.write_threshold - 1e-9
         return FixedFlowResult(flow, write, reason, curve_flow, self.correction, absorbed)
 
-    def _learn(self, now: float, room: float, target: float, outdoor: float, clamped: bool) -> float:
+    def _learn(
+        self, now: float, room: float, target: float, outdoor: float, clamped: bool, pinned: bool
+    ) -> float:
         s = self.settings
         self._samples.append((now, room))
         self._samples = [x for x in self._samples if now - x[0] <= s.steady_s]
@@ -186,7 +192,8 @@ class FixedFlowController:
         rooms = [r for _, r in self._samples]
         if max(rooms) - min(rooms) > s.steady_range + 1e-9:
             return 0.0
-        if any(abs(target - r) > s.dead_band for r in rooms):
+        band = s.learn_band if pinned else s.dead_band
+        if any(abs(target - r) > band for r in rooms):
             return 0.0
         if self._target_changed_at is not None and now - self._target_changed_at < s.settle_s:
             return 0.0

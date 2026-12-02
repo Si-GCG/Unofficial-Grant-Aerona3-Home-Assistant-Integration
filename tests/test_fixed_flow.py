@@ -187,3 +187,25 @@ def test_dhw_filter_ignores_a_signal_stuck_on():
     assert f.update(30000.0, True) is True
     g = ff.DhwFilter()
     assert all(g.update(t, True) for t in range(0, 2300, 300))
+
+
+def test_pinned_at_cap_and_steady_off_target_still_learns():
+    c = make(correction=4.0)
+    for k in range(13):
+        tick(c, now=20000.0 + 900.0 * k, room=20.5, current_setpoint=34.0)
+    assert c.correction < 4.0
+    assert c.curve.value(10.0) > 30.0
+
+
+def test_no_learning_when_steady_but_far_from_target():
+    c = make(correction=4.0)
+    for k in range(13):
+        tick(c, now=20000.0 + 900.0 * k, room=19.0, current_setpoint=34.0)
+    assert c.correction == 4.0
+
+
+def test_off_target_steady_without_cap_does_not_learn():
+    c = make(correction=2.0)
+    for k in range(13):
+        tick(c, now=20000.0 + 900.0 * k, room=20.5, current_setpoint=32.0)
+    assert c.correction >= 2.0
