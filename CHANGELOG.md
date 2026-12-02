@@ -4,6 +4,11 @@ Releases are listed newest first. Downloads are on the [releases page](https://g
 
 Versions 1.1.5 to 1.4.0b1 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
 
+## Unreleased
+
+### Added
+- **Experimental:** the Zone 1 room trim now also works with a fixed flow temperature. It sets the flow temperature from the room sensor, learns the flow your house needs at each outdoor temperature, pauses during hot water, and gives your setting back when turned off. New options: minimum flow temperature, minimum minutes between writes. New *Reset learned flow curve* button
+
 ## 1.4.0
 
 ### Upgrading from 1.1.7

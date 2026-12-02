@@ -53,6 +53,7 @@ PLATFORMS = [
     Platform.SWITCH,
     Platform.NUMBER,
     Platform.CLIMATE,
+    Platform.BUTTON,
 ]
 
 # unique_id suffixes of the hand-written entities gated on each feature

@@ -109,7 +109,9 @@ Under **Configure**. All are off by default. Behaviour is described in the READM
 | Room temperature trim | off | needs the offset |
 | Trim check interval | 30 min | 10-240 |
 | Trim dead band | 0.3 °C | 0.1-1.0 |
-| Trim maximum offset | 3 °C | 0.5-5.0 |
+| Trim maximum offset | 3 °C | 0.5-5.0 (weather compensation only) |
+| Trim minimum flow temperature | 25 °C | 23-45 (fixed flow mode only) |
+| Trim minimum minutes between writes | 30 | 15-120 |
 | Flow temperature controller (preview) | off | writes nothing |
 | Preview cold point | -3 °C outside, 40 °C flow | outdoor -20 to 25, flow 23-60 |
 | Preview mild point | 15 °C outside, 28 °C flow | outdoor -20 to 25, flow 23-60 |
