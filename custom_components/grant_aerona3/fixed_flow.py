@@ -58,6 +58,7 @@ class FixedFlowSettings:
     min_flow: float = 25.0
     max_flow: float = 55.0
     dead_band: float = 0.3
+    bleed_band: float = 0.15
     step: float = 0.5
     correction_cap: float = 4.0
     steady_s: float = 7200.0
@@ -176,13 +177,17 @@ class FixedFlowController:
                 self.correction = min(s.correction_cap, before + s.step)
             elif error < -s.dead_band:
                 self.correction = max(-s.correction_cap, before - s.step)
+            elif error < -s.bleed_band and before > 0.0:
+                self.correction = max(0.0, before - s.step)
+            elif error > s.bleed_band and before < 0.0:
+                self.correction = min(0.0, before + s.step)
         unclamped = _half(curve_flow + self.correction)
         flow = max(s.min_flow, min(s.max_flow, unclamped))
         clamped = flow != unclamped
         if not can_write:
             reason = "write_wait"
         elif abs(error) <= s.dead_band:
-            reason = "in_dead_band"
+            reason = "bleeding" if self.correction != before else "in_dead_band"
         elif clamped or self.correction == before:
             reason = "at_limit"
         else:

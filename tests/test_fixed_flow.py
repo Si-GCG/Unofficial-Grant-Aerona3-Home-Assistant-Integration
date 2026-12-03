@@ -147,7 +147,7 @@ def test_no_learning_within_settle_time_of_a_target_change():
 def test_no_learning_when_room_drifting():
     c = make(correction=2.0)
     for k in range(13):
-        tick(c, now=20000.0 + 900.0 * k, room=20.8 if k % 2 else 21.2, current_setpoint=32.0)
+        tick(c, now=20000.0 + 900.0 * k, room=20.88 if k % 2 else 21.12, current_setpoint=32.0)
     assert c.correction == 2.0
 
 
@@ -256,3 +256,36 @@ def test_correction_waits_while_writes_are_refused():
     for k in range(10):
         r = tick(c, now=1000.0 + 900 * k, room=19.0, can_write=False)
     assert c.correction == 0.0 and r.reason == "write_wait" and r.write is False
+
+
+def test_positive_correction_bleeds_when_room_is_above_target_inside_dead_band():
+    c = make(correction=2.5)
+    r = tick(c, room=21.25)
+    assert r.correction == 2.0 and r.reason == "bleeding"
+    assert r.flow == 32.0
+
+
+def test_negative_correction_bleeds_when_room_is_below_target_inside_dead_band():
+    c = make(correction=-2.0)
+    r = tick(c, room=20.75)
+    assert r.correction == -1.5 and r.reason == "bleeding"
+
+
+def test_bleed_stops_at_zero_and_never_flips_sign():
+    c = make(correction=0.5)
+    r = tick(c, room=21.25)
+    assert r.correction == 0.0
+    r = tick(c, now=1900.0, room=21.25)
+    assert r.correction == 0.0 and r.reason == "in_dead_band"
+
+
+def test_no_bleed_when_room_is_on_the_needy_side_of_target():
+    c = make(correction=2.5)
+    r = tick(c, room=20.8)
+    assert r.correction == 2.5 and r.reason == "in_dead_band"
+
+
+def test_no_bleed_for_tiny_error_or_while_writes_are_refused():
+    c = make(correction=2.5)
+    assert tick(c, room=21.1).correction == 2.5
+    assert tick(c, now=1900.0, room=21.25, can_write=False).correction == 2.5
