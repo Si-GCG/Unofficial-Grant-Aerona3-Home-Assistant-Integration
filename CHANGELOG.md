@@ -2,7 +2,12 @@
 
 Releases are listed newest first. Downloads are on the [releases page](https://github.com/Si-GCG/Unofficial-Grant-Aerona3-Home-Assistant-Integration/releases).
 
-Versions 1.1.5 to 1.5.0b3 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
+Versions 1.1.5 to 1.5.0b4 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
+
+## 1.5.0b4 (pre-release)
+
+### Fixed
+- Fixed-flow room trim: the room correction no longer keeps growing once the flow is already at the minimum or maximum, and it only steps once per new room reading (or once an hour if the sensor keeps reporting the same value). This stops the correction winding up to its cap while the house is still catching up, which caused undershoot afterwards
 
 ## 1.5.0b3 (pre-release)
 

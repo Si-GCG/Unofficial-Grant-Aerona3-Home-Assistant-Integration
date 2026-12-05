@@ -72,6 +72,7 @@ class FixedFlowSettings:
     write_threshold: float = 0.5
     write_hysteresis: float = 0.25
     dhw_recovery_s: float = 1800.0
+    reading_fallback_s: float = 3600.0
 
 
 @dataclass(frozen=True)
@@ -129,6 +130,8 @@ class FixedFlowController:
         self._samples: list[tuple[float, float]] = []
         self._target_changed_at: float | None = None
         self._resume_at = float("-inf")
+        self._last_reading_ts: float | None = None
+        self._last_step_at: float | None = None
 
     def target_changed(self, now: float) -> None:
         self._target_changed_at = now
@@ -174,21 +177,36 @@ class FixedFlowController:
 
         error = target - room
         before = self.correction
-        if can_write:
-            move = s.fast_step if abs(error) > s.fast_band else s.step
-            if error > s.dead_band:
-                self.correction = min(s.correction_cap, before + move)
-            elif error < -s.dead_band:
-                self.correction = max(-s.correction_cap, before - move)
-            elif error < -s.bleed_band and before > 0.0:
-                self.correction = max(0.0, before - s.step)
-            elif error > s.bleed_band and before < 0.0:
-                self.correction = min(0.0, before + s.step)
+        move = s.fast_step if abs(error) > s.fast_band else s.step
+        wanted = before
+        if error > s.dead_band:
+            if curve_flow + before < s.max_flow:
+                wanted = min(s.correction_cap, before + move)
+        elif error < -s.dead_band:
+            if curve_flow + before > s.min_flow:
+                wanted = max(-s.correction_cap, before - move)
+        elif error < -s.bleed_band and before > 0.0:
+            wanted = max(0.0, before - s.step)
+        elif error > s.bleed_band and before < 0.0:
+            wanted = min(0.0, before + s.step)
+        waiting = False
+        if can_write and wanted != before:
+            reading_ts = now - room_age_s
+            fresh = self._last_reading_ts is None or reading_ts > self._last_reading_ts + 1.0
+            overdue = self._last_step_at is None or now - self._last_step_at >= s.reading_fallback_s
+            if fresh or overdue:
+                self.correction = wanted
+                self._last_reading_ts = reading_ts
+                self._last_step_at = now
+            else:
+                waiting = True
         unclamped = _half(curve_flow + self.correction)
         flow = max(s.min_flow, min(s.max_flow, unclamped))
         clamped = flow != unclamped
         if not can_write:
             reason = "write_wait"
+        elif waiting:
+            reason = "no_new_reading"
         elif abs(error) <= s.dead_band:
             reason = "bleeding" if self.correction != before else "in_dead_band"
         elif clamped or self.correction == before:

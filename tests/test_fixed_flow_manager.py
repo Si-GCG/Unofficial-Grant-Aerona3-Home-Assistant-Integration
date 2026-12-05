@@ -50,6 +50,7 @@ def make(coord=None, store=None, now=50000.0, limiter=None):
 
 def start(mgr, **kw):
     tick(mgr, **kw)
+    kw.setdefault("room_age_s", 30.0)
     return tick(mgr, **kw)
 
 

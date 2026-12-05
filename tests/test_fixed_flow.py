@@ -308,3 +308,56 @@ def test_small_error_still_steps_by_half_a_degree():
 def test_fast_step_never_passes_the_cap():
     c = make(correction=3.5)
     assert tick(c, room=18.0).correction == 4.0
+
+
+def test_correction_stops_growing_once_flow_is_at_the_minimum():
+    c = make(min_flow=29.5)
+    r = tick(c, room=22.5)
+    assert r.correction == -1.0 and r.flow == 29.5
+    r = tick(c, now=1900.0, room=22.5)
+    assert r.correction == -1.0 and r.reason == "at_limit"
+    r = tick(c, now=2800.0, room=22.5)
+    assert r.correction == -1.0
+
+
+def test_correction_stops_growing_once_flow_is_at_the_maximum():
+    c = make(max_flow=30.5)
+    assert tick(c, room=19.0).correction == 1.0
+    assert tick(c, now=1900.0, room=19.0).correction == 1.0
+
+
+def test_correction_unwinds_from_the_frozen_value_when_room_turns_cold():
+    c = make(min_flow=29.5)
+    tick(c, room=22.5)
+    tick(c, now=1900.0, room=22.5)
+    r = tick(c, now=2800.0, room=19.0)
+    assert r.correction == 0.0
+
+
+def test_same_reading_steps_once_not_every_check():
+    c = make()
+    r = tick(c, now=1000.0, room=19.0, room_age_s=60.0)
+    assert r.correction == 1.0
+    for now in (1900.0, 2800.0, 3700.0):
+        r = tick(c, now=now, room=19.0, room_age_s=now - 940.0)
+        assert r.correction == 1.0 and r.reason == "no_new_reading"
+
+
+def test_new_reading_allows_the_next_step_straight_away():
+    c = make()
+    tick(c, now=1000.0, room=19.0, room_age_s=60.0)
+    r = tick(c, now=1900.0, room=19.0, room_age_s=60.0)
+    assert r.correction == 2.0 and r.reason == "stepped"
+
+
+def test_unchanged_reading_steps_again_after_sixty_minutes():
+    c = make()
+    tick(c, now=1000.0, room=19.0, room_age_s=60.0)
+    r = tick(c, now=4600.0, room=19.0, room_age_s=3660.0)
+    assert r.correction == 2.0
+
+
+def test_waiting_for_a_reading_does_not_block_bleeding_inside_dead_band_when_no_step_wanted():
+    c = make(correction=2.0)
+    r = tick(c, room=21.0)
+    assert r.reason == "in_dead_band" and r.correction == 2.0
