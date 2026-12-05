@@ -55,7 +55,7 @@ def start(mgr, **kw):
 
 def tick(mgr, **kw):
     args = dict(
-        enabled=True, outdoor=10.0, room=19.0, room_age_s=60.0, target=21.0, cooling=False
+        enabled=True, outdoor=10.0, room=20.6, room_age_s=60.0, target=21.0, cooling=False
     )
     args.update(kw)
     return asyncio.run(mgr.async_tick(**args))

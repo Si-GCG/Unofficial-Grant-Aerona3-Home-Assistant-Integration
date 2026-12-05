@@ -68,18 +68,18 @@ def tick(c, now=1000.0, **kw):
 
 def test_cold_room_steps_correction_up():
     c = make()
-    r = tick(c, room=19.0)
+    r = tick(c, room=20.6)
     assert r.reason == "stepped" and r.correction == 0.5
     assert r.flow == 30.5 and r.write is False
-    r = tick(c, now=1900.0, room=19.0)
+    r = tick(c, now=1900.0, room=20.6)
     assert r.correction == 1.0 and r.flow == 31.0 and r.write is True
 
 
 def test_warm_room_steps_down():
     c = make()
-    r = tick(c, room=23.0)
+    r = tick(c, room=21.4)
     assert r.correction == -0.5 and r.flow == 29.5
-    r = tick(c, now=1900.0, room=23.0)
+    r = tick(c, now=1900.0, room=21.4)
     assert r.flow == 29.0 and r.write is True
 
 
@@ -166,11 +166,11 @@ def test_settings_error():
 
 def test_dhw_pauses_everything_then_recovers():
     c = make()
-    r = tick(c, now=1000.0, room=19.0, dhw=True)
+    r = tick(c, now=1000.0, room=20.6, dhw=True)
     assert r.reason == "dhw" and r.write is False and c.correction == 0.0
-    r = tick(c, now=1600.0, room=19.0)
+    r = tick(c, now=1600.0, room=20.6)
     assert r.reason == "dhw_recovery" and c.correction == 0.0
-    r = tick(c, now=2800.0, room=19.0)
+    r = tick(c, now=2800.0, room=20.6)
     assert r.reason == "stepped" and c.correction == 0.5
 
 
@@ -289,3 +289,22 @@ def test_no_bleed_for_tiny_error_or_while_writes_are_refused():
     c = make(correction=2.5)
     assert tick(c, room=21.1).correction == 2.5
     assert tick(c, now=1900.0, room=21.25, can_write=False).correction == 2.5
+
+
+def test_large_error_steps_correction_by_a_full_degree():
+    c = make()
+    r = tick(c, room=19.5)
+    assert r.correction == 1.0 and r.flow == 31.0 and r.write is True
+    r = tick(c, now=1900.0, room=22.5, current_setpoint=31.0)
+    assert r.correction == 0.0
+
+
+def test_small_error_still_steps_by_half_a_degree():
+    c = make()
+    assert tick(c, room=20.6).correction == 0.5
+    assert tick(c, now=1900.0, room=21.45).correction == 0.0
+
+
+def test_fast_step_never_passes_the_cap():
+    c = make(correction=3.5)
+    assert tick(c, room=18.0).correction == 4.0

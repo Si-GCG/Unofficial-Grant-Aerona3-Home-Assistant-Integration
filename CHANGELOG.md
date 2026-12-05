@@ -2,7 +2,12 @@
 
 Releases are listed newest first. Downloads are on the [releases page](https://github.com/Si-GCG/Unofficial-Grant-Aerona3-Home-Assistant-Integration/releases).
 
-Versions 1.1.5 to 1.5.0b2 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
+Versions 1.1.5 to 1.5.0b3 (apart from 1.1.7) were published as pre-releases, so if you only install full releases, **1.4.0 includes everything since 1.1.7**.
+
+## 1.5.0b3 (pre-release)
+
+### Changed
+- Fixed-flow room trim responds faster to a large error: when the room is more than 0.6 °C from the target, the correction moves 1 °C per check instead of 0.5 °C (still capped at ±4 °C). Closer to target it still moves 0.5 °C
 
 ## 1.5.0b2 (pre-release)
 

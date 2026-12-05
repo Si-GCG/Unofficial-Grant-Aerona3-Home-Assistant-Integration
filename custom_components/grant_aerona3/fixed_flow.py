@@ -60,6 +60,8 @@ class FixedFlowSettings:
     dead_band: float = 0.3
     bleed_band: float = 0.15
     step: float = 0.5
+    fast_step: float = 1.0
+    fast_band: float = 0.6
     correction_cap: float = 4.0
     steady_s: float = 7200.0
     settle_s: float = 10800.0
@@ -173,10 +175,11 @@ class FixedFlowController:
         error = target - room
         before = self.correction
         if can_write:
+            move = s.fast_step if abs(error) > s.fast_band else s.step
             if error > s.dead_band:
-                self.correction = min(s.correction_cap, before + s.step)
+                self.correction = min(s.correction_cap, before + move)
             elif error < -s.dead_band:
-                self.correction = max(-s.correction_cap, before - s.step)
+                self.correction = max(-s.correction_cap, before - move)
             elif error < -s.bleed_band and before > 0.0:
                 self.correction = max(0.0, before - s.step)
             elif error > s.bleed_band and before < 0.0:
