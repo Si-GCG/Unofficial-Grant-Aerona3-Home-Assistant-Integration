@@ -176,6 +176,9 @@ class FixedFlowController:
             return FixedFlowResult(flow, write, reason, curve_flow, self.correction, 0.0)
 
         error = target - room
+        low = max(-s.correction_cap, min(0.0, s.min_flow - curve_flow))
+        high = min(s.correction_cap, max(0.0, s.max_flow - curve_flow))
+        self.correction = max(low, min(high, self.correction))
         before = self.correction
         move = s.fast_step if abs(error) > s.fast_band else s.step
         wanted = before
@@ -195,14 +198,18 @@ class FixedFlowController:
             fresh = self._last_reading_ts is None or reading_ts > self._last_reading_ts + 1.0
             overdue = self._last_step_at is None or now - self._last_step_at >= s.reading_fallback_s
             if fresh or overdue:
-                self.correction = wanted
+                self.correction = max(low, min(high, wanted))
                 self._last_reading_ts = reading_ts
                 self._last_step_at = now
             else:
                 waiting = True
         unclamped = _half(curve_flow + self.correction)
         flow = max(s.min_flow, min(s.max_flow, unclamped))
-        clamped = flow != unclamped
+        clamped = (
+            flow != unclamped
+            or curve_flow + self.correction <= s.min_flow + 1e-9
+            or curve_flow + self.correction >= s.max_flow - 1e-9
+        )
         if not can_write:
             reason = "write_wait"
         elif waiting:

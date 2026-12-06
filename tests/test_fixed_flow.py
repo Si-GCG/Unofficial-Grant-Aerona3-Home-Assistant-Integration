@@ -152,9 +152,9 @@ def test_no_learning_when_room_drifting():
 
 
 def test_no_learning_when_clamped():
-    c = make(correction=2.0, max_flow=30.0)
+    c = make(correction=2.0, max_flow=32.0)
     for k in range(13):
-        tick(c, now=20000.0 + 900.0 * k, current_setpoint=30.0)
+        tick(c, now=20000.0 + 900.0 * k, current_setpoint=32.0)
     assert c.correction == 2.0
 
 
@@ -313,17 +313,17 @@ def test_fast_step_never_passes_the_cap():
 def test_correction_stops_growing_once_flow_is_at_the_minimum():
     c = make(min_flow=29.5)
     r = tick(c, room=22.5)
-    assert r.correction == -1.0 and r.flow == 29.5
+    assert r.correction == -0.5 and r.flow == 29.5
     r = tick(c, now=1900.0, room=22.5)
-    assert r.correction == -1.0 and r.reason == "at_limit"
+    assert r.correction == -0.5 and r.reason == "at_limit"
     r = tick(c, now=2800.0, room=22.5)
-    assert r.correction == -1.0
+    assert r.correction == -0.5
 
 
 def test_correction_stops_growing_once_flow_is_at_the_maximum():
     c = make(max_flow=30.5)
-    assert tick(c, room=19.0).correction == 1.0
-    assert tick(c, now=1900.0, room=19.0).correction == 1.0
+    assert tick(c, room=19.0).correction == 0.5
+    assert tick(c, now=1900.0, room=19.0).correction == 0.5
 
 
 def test_correction_unwinds_from_the_frozen_value_when_room_turns_cold():
@@ -331,7 +331,7 @@ def test_correction_unwinds_from_the_frozen_value_when_room_turns_cold():
     tick(c, room=22.5)
     tick(c, now=1900.0, room=22.5)
     r = tick(c, now=2800.0, room=19.0)
-    assert r.correction == 0.0
+    assert r.correction == 0.5 and r.flow == 30.5
 
 
 def test_same_reading_steps_once_not_every_check():
@@ -361,3 +361,37 @@ def test_waiting_for_a_reading_does_not_block_bleeding_inside_dead_band_when_no_
     c = make(correction=2.0)
     r = tick(c, room=21.0)
     assert r.reason == "in_dead_band" and r.correction == 2.0
+
+
+def test_restored_correction_beyond_the_minimum_is_pulled_back_to_the_limit():
+    c = make(correction=-4.0, min_flow=28.0)
+    r = tick(c, room=21.0)
+    assert r.correction == -2.0 and r.flow == 28.0
+
+
+def test_cold_room_raises_flow_at_once_after_hidden_correction_is_trimmed():
+    c = make(correction=-4.0, min_flow=28.0)
+    r = tick(c, room=20.0)
+    assert r.correction == -1.0 and r.flow == 29.0
+
+
+def test_restored_correction_beyond_the_maximum_is_pulled_back_to_the_limit():
+    c = make(correction=4.0, max_flow=32.0)
+    r = tick(c, room=21.0)
+    assert r.correction == 2.0 and r.flow == 32.0
+
+
+def test_curve_below_the_minimum_keeps_no_negative_correction():
+    c = make(correction=-3.0, min_flow=35.0)
+    r = tick(c, room=21.0)
+    assert r.correction == 0.0 and r.flow == 35.0
+
+
+def test_correction_is_not_learned_while_held_at_the_limit():
+    c = make(correction=-2.0, min_flow=28.0)
+    before = list(c.curve.knots)
+    now = 1000.0
+    for _ in range(12):
+        tick(c, now=now, room=21.0, room_age_s=now - 940.0)
+        now += 900.0
+    assert c.curve.knots == before
