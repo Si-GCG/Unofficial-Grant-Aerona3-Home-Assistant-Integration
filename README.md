@@ -67,6 +67,19 @@ Off by default, and in this version it **writes nothing to the heat pump**. Turn
 
 **Before any control version:** the heat pump still decides when to run. An external room thermostat has to keep calling for heat, or a flow temperature controller has no effect.
 
+## Automating changes: go easy on writes
+
+**Avoid automations that change heat pump settings frequently.** The ordinary number and switch entities write straight to the unit every time they are set, with no limit on how often.
+
+We don't know whether the Aerona3 saves every Modbus write to its permanent memory (EEPROM or flash). That type of memory wears out after a finite number of writes, so it is safest to assume that each one counts. We have found no guidance from Grant or Chofu on this.
+
+If you automate these entities:
+
+- **Write only when the value needs to change.** Add a condition that compares the new value with the current one.
+- **Ignore small differences.** A change of less than 1 °C in flow temperature is rarely worth a write.
+- **Leave time between changes.** As a cautious guide, aim for no more than 24 a day in total, at least 30 minutes apart.
+
+The experimental flow offset and room trim apply that limit for you. It is a precaution, not a figure from the manufacturer.
 ## Quick Start
 
 1. **Install** the integration (see the [Installation Guide](Docs/installation_guide.md))
